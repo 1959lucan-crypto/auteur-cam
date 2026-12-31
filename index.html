@@ -1,0 +1,3386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070709" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AuteurCam" />
+  <meta name="description" content="작가의 눈으로 빛과 구도를 분석하고 주제를 물어 최적의 셔터·조리개·색온도·파노라마를 실행하는 프로페셔널 모바일 웹 카메라" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+  <title>AuteurCam — 작가의 눈 AI 카메라</title>
+  <script src="./tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #060608;
+      color: #f4f2ec;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+      overscroll-behavior: none;
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .safe-top { padding-top: max(10px, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .glass {
+      background: rgba(13, 13, 16, 0.80);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+    .glass-strong {
+      background: rgba(11, 11, 14, 0.94);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .amber-glow {
+      box-shadow: 0 0 0 1px rgba(244, 169, 64, 0.65), 0 0 22px rgba(244, 169, 64, 0.28);
+    }
+    .peak-border {
+      box-shadow: inset 0 0 0 2px rgba(244, 169, 64, 0.88), inset 0 0 36px rgba(244, 169, 64, 0.22);
+    }
+    .shutter-flash {
+      animation: flashOut 260ms ease-out forwards;
+    }
+    @keyframes flashOut {
+      0% { opacity: 0.92; }
+      100% { opacity: 0; }
+    }
+    @keyframes focusPulse {
+      0% { transform: translate(-50%, -50%) scale(1.32); opacity: 0.95; }
+      60% { transform: translate(-50%, -50%) scale(0.96); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
+    }
+    .focus-reticle {
+      animation: focusPulse 280ms cubic-bezier(.22,1,.36,1) forwards;
+    }
+    @keyframes peakPulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .peak-pulse {
+      animation: peakPulse 1.1s ease-in-out infinite;
+    }
+    .grain-overlay {
+      background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 0);
+      background-size: 3px 3px;
+      mix-blend-mode: overlay;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="range"].dial-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      outline: none;
+    }
+    input[type="range"].dial-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #f4a940;
+      border: 2px solid #09090b;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+    input[type="range"].dial-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #f4a940;
+      border: 2px solid #09090b;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-[#060608] text-[#f4f2ec]">
+  <!-- SVG real-time color matrix filter for calibrated WB / Kelvin / Tint grading -->
+  <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
+    <defs>
+      <filter id="auteur-wb-filter" color-interpolation-filters="sRGB">
+        <feColorMatrix id="wbMatrix" type="matrix"
+          values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+        <feComponentTransfer>
+          <feFuncR id="lutR" type="table" tableValues="0 1" />
+          <feFuncG id="lutG" type="table" tableValues="0 1" />
+          <feFuncB id="lutB" type="table" tableValues="0 1" />
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Hidden file input for album photo import -->
+  <input id="photoInput" type="file" accept="image/*" class="hidden" />
+
+  <!-- Root App Shell -->
+  <div id="app" class="relative w-full h-full flex flex-col mx-auto max-w-[960px] bg-[#060608] overflow-hidden">
+
+    <!-- TOP BAR -->
+    <header class="relative z-30 safe-top px-3 pb-2 flex items-center justify-between gap-2 bg-gradient-to-b from-black/85 via-black/45 to-transparent">
+      <!-- Source switch pills -->
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button id="btnSourceCam" type="button"
+          class="glass px-2.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition hover:border-white/30 active:scale-95 whitespace-nowrap">
+          <span id="liveDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span id="sourceLabel">카메라 시작</span>
+        </button>
+        <button id="btnImport" type="button" title="사진 불러오기"
+          class="glass w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:border-white/30 active:scale-95 shrink-0"
+          aria-label="앨범 사진 불러오기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <path d="M21 15l-5-5L5 21"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Active Theme Pill -->
+      <button id="btnThemePill" type="button"
+        class="glass px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 max-w-[46%] min-w-0 border-[#f4a940]/40 hover:border-[#f4a940]/80 active:scale-95 transition">
+        <span class="w-2 h-2 rounded-full bg-[#f4a940] shrink-0"></span>
+        <span id="activeThemeName" class="truncate text-[#f7e7c8]">주제 선택</span>
+        <svg class="shrink-0 text-[#f4a940]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M6 9l6 6 6-6"></path>
+        </svg>
+      </button>
+
+      <!-- Utility controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnMonitor" type="button" title="모니터링 도구 (히스토그램·제브라·피킹)"
+          class="glass px-2.5 h-8 rounded-full text-xs font-medium text-zinc-200 hover:border-white/30 active:scale-95">
+          HUD
+        </button>
+        <button id="btnFlip" type="button" title="전/후면 카메라 전환"
+          class="glass w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:border-white/30 active:scale-95"
+          aria-label="카메라 전환">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"></path>
+            <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"></path>
+            <path d="M12 12a3 3 0 1 0 0 .01"></path>
+            <path d="M16 2l-3 3 3 3"></path>
+            <path d="M8 22l3-3-3-3"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN VIEWFINDER -->
+    <main id="viewfinder" class="relative flex-1 min-h-0 mx-1.5 rounded-2xl overflow-hidden bg-black border border-white/10">
+      <!-- Live camera / demo / imported media layer -->
+      <div id="mediaLayer" class="absolute inset-0 overflow-hidden bg-black">
+        <video id="videoEl" playsinline muted autoplay class="absolute inset-0 w-full h-full object-cover hidden"></video>
+        <canvas id="demoCanvas" class="absolute inset-0 w-full h-full block"></canvas>
+        <img id="importImg" alt="" class="absolute inset-0 w-full h-full object-cover hidden" />
+      </div>
+
+      <!-- Simulated Optical Bokeh (Aperture f-stop depth-of-field preview) -->
+      <div id="bokehLayer" class="absolute inset-0 pointer-events-none transition-opacity duration-200"
+        style="backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px); opacity: 0;"></div>
+
+      <!-- Subtle film grain & lens vignette -->
+      <div id="grainLayer" class="absolute inset-0 pointer-events-none grain-overlay opacity-20"></div>
+      <div id="vignetteLayer" class="absolute inset-0 pointer-events-none"
+        style="background: radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.58) 100%); opacity: 0.45;"></div>
+
+      <!-- Subtle analog film halation glow (active on C800/K64/P400) -->
+      <div id="halationLayer" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300"
+        style="background: radial-gradient(circle at 50% 42%, rgba(255,92,48,0.16), transparent 62%); mix-blend-mode: screen;"></div>
+
+      <!-- Optical Rangefinder Aspect Ratio Matte Curtains -->
+      <div id="maskTop" class="absolute top-0 inset-x-0 pointer-events-none z-[5] transition-all duration-200 border-b border-white/25" style="height:0px; display:none; background:rgba(0,0,0,0.82);"></div>
+      <div id="maskBottom" class="absolute bottom-0 inset-x-0 pointer-events-none z-[5] transition-all duration-200 border-t border-white/25" style="height:0px; display:none; background:rgba(0,0,0,0.82);"></div>
+      <div id="maskLeft" class="absolute left-0 inset-y-0 pointer-events-none z-[5] transition-all duration-200 border-r border-white/25" style="width:0px; display:none; background:rgba(0,0,0,0.82);"></div>
+      <div id="maskRight" class="absolute right-0 inset-y-0 pointer-events-none z-[5] transition-all duration-200 border-l border-white/25" style="width:0px; display:none; background:rgba(0,0,0,0.82);"></div>
+      <div id="rawBadge" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-20 glass-strong px-3 py-1 rounded-full text-xs font-semibold text-white border-white/40 pointer-events-none">
+        원본 비교 중 (보정 OFF)
+      </div>
+
+      <!-- Analysis overlays: Zebra & Focus Peaking -->
+      <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+      <!-- Dynamic SVG Composition Guide -->
+      <svg id="guideSvg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+
+      <!-- Electronic Dual-Axis Horizon Leveler -->
+      <div id="leveler" class="absolute inset-0 pointer-events-none flex items-center justify-center">
+        <div class="relative w-36 h-10 flex items-center justify-center">
+          <div class="w-10 h-[1px] bg-white/30"></div>
+          <div class="w-3 h-3 rounded-full border border-white/40 mx-1"></div>
+          <div class="w-10 h-[1px] bg-white/30"></div>
+          <div id="levelBar" class="absolute w-24 h-[2px] rounded-full bg-[#f4a940]/85 transition-transform duration-100"></div>
+          <span id="levelDeg" class="mono absolute -bottom-4 text-xs text-white/80 drop-shadow">0.0°</span>
+        </div>
+      </div>
+
+      <!-- AR Subject Centroid & Optimal Target Marker -->
+      <div id="subjectDot" class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
+        <div class="w-full h-full rounded-full border border-white/75 bg-white/10"></div>
+      </div>
+      <div id="targetMarker" class="absolute w-9 h-9 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
+        <div class="w-full h-full rounded-full border border-dashed border-[#f4a940] flex items-center justify-center">
+          <div class="w-1.5 h-1.5 rounded-full bg-[#f4a940]"></div>
+        </div>
+      </div>
+
+      <!-- Tap-to-Focus / Subject Anchor Reticle -->
+      <div id="focusReticle" class="absolute w-16 h-16 pointer-events-none hidden">
+        <div class="w-full h-full rounded-lg border-[1.5px] border-[#f4a940] relative">
+          <span class="absolute -top-5 left-1/2 -translate-x-1/2 mono text-xs text-[#f4a940] whitespace-nowrap drop-shadow">AF · 피사체</span>
+        </div>
+      </div>
+
+      <!-- Top-left Scene & Light Readout -->
+      <div class="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1.5 max-w-[calc(100%-144px)]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="glass px-2.5 py-1 rounded-lg flex items-center gap-2 text-xs">
+            <span id="lightBadge" class="text-[#f4a940] font-semibold whitespace-nowrap">분석 중</span>
+            <span class="text-white/25">|</span>
+            <span id="scoreBadge" class="mono text-zinc-100 whitespace-nowrap">구도 --</span>
+          </div>
+          <button id="btnCompare" type="button" title="원본과 AuteurCam 보정 비교"
+            class="glass px-2 py-1 rounded-lg text-xs text-zinc-200 border-white/15 whitespace-nowrap active:scale-95">
+            원본비교
+          </button>
+        </div>
+        <div id="demoBar" class="flex flex-wrap items-center gap-1">
+          <button data-demo="0" type="button" class="demo-btn glass px-2 py-1 rounded-md text-xs text-[#f4a940] border-[#f4a940]/50 whitespace-nowrap">골든아워</button>
+          <button data-demo="1" type="button" class="demo-btn glass px-2 py-1 rounded-md text-xs text-zinc-300 whitespace-nowrap">블루아워</button>
+          <button data-demo="2" type="button" class="demo-btn glass px-2 py-1 rounded-md text-xs text-zinc-300 whitespace-nowrap">건축빛</button>
+        </div>
+      </div>
+
+      <!-- Top-right Live Histogram & Warnings -->
+      <div id="histBox" class="absolute top-2.5 right-2.5 z-10 glass rounded-xl p-1.5 w-[124px]">
+        <div class="flex items-center justify-between text-xs mb-0.5 px-0.5 gap-1">
+          <span class="mono text-zinc-300">RGB</span>
+          <span id="gpsBadge" class="mono text-zinc-500">GPS</span>
+          <span id="clipWarn" class="mono text-[#45d49b]">OK</span>
+        </div>
+        <canvas id="histCanvas" width="112" height="40" class="w-full h-[40px] block rounded"></canvas>
+        <div class="flex items-center justify-between mono text-xs text-zinc-400 mt-0.5 px-0.5">
+          <span id="estKelvin">5500K</span>
+          <span id="hwStatus">SIM</span>
+        </div>
+      </div>
+
+      <!-- Quick Monitor Popover (Zebra / Peaking / Guide / Level / Audio / GPS) -->
+      <div id="monitorMenu" class="hidden absolute top-2.5 right-2.5 z-30 glass-strong rounded-2xl p-3 w-64 max-h-[calc(100%-20px)] overflow-y-auto space-y-2 shadow-2xl">
+        <div class="flex items-center justify-between text-xs font-semibold text-zinc-100">
+          <span>뷰파인더 모니터</span>
+          <button id="btnCloseMonitor" type="button" class="text-zinc-400 hover:text-white px-1">닫기</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <button id="togHist" type="button" class="px-2.5 py-2 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]">히스토그램</button>
+          <button id="togLevel" type="button" class="px-2.5 py-2 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]">수평계</button>
+          <button id="togZebra" type="button" class="px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300">제브라 94%</button>
+          <button id="togPeaking" type="button" class="px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300">포커스 피킹</button>
+          <button id="togSound" type="button" class="px-2.5 py-2 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]">셔터음</button>
+          <button id="togTorch" type="button" class="px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300">플래시/조명</button>
+          <button id="togGPS" type="button" class="col-span-2 px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300">GPS 위치·방위각 EXIF 기록 (OFF)</button>
+        </div>
+        <div class="pt-1 border-t border-white/10">
+          <div class="text-xs text-zinc-400 mb-1.5">구도 가이드</div>
+          <div id="guidePicker" class="grid grid-cols-3 gap-1.5 text-xs">
+            <button data-guide="auto" type="button" class="px-2 py-1.5 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]">자동</button>
+            <button data-guide="thirds" type="button" class="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">3분할</button>
+            <button data-guide="golden" type="button" class="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">황금나선</button>
+            <button data-guide="diagonal" type="button" class="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">대각선</button>
+            <button data-guide="symmetry" type="button" class="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">대칭</button>
+            <button data-guide="frame" type="button" class="px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">프레임</button>
+          </div>
+        </div>
+        <div class="pt-1 border-t border-white/10">
+          <div class="text-xs text-zinc-400 mb-1.5">필름 포맷 비율 (크롭 반영)</div>
+          <div id="formatPicker" class="grid grid-cols-4 gap-1 text-xs">
+            <button data-format="FULL" type="button" class="px-1.5 py-1.5 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]">전체</button>
+            <button data-format="3:2" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">3:2</button>
+            <button data-format="4:3" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">4:3</button>
+            <button data-format="16:9" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">16:9</button>
+            <button data-format="65:24" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">XPan</button>
+            <button data-format="1:1" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">1:1</button>
+            <button data-format="4:5" type="button" class="px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">4:5</button>
+            <button id="togFrameExport" type="button" class="px-1 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300">보더</button>
+          </div>
+        </div>
+        <button id="btnGyroPerm" type="button" class="w-full py-2 rounded-lg border border-white/15 bg-white/5 text-xs text-zinc-200 hover:bg-white/10">
+          자이로 수평계 센서 허용 (iOS)
+        </button>
+      </div>
+
+      <!-- Peak Moment Frame Glow Overlay -->
+      <div id="peakGlow" class="absolute inset-0 pointer-events-none rounded-2xl transition-opacity duration-300 opacity-0 peak-border"></div>
+
+      <!-- Panorama Capture Guidance Rail -->
+      <div id="panoRail" class="hidden absolute inset-x-3 top-1/2 -translate-y-1/2 z-20 glass-strong rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span id="panoStatus" class="font-semibold text-[#f4a940]">파노라마 준비 · 셔터를 눌러 시작</span>
+          <span id="panoPct" class="mono text-zinc-200">0%</span>
+        </div>
+        <div class="relative h-14 rounded-lg bg-black/70 border border-white/15 overflow-hidden flex items-center">
+          <canvas id="panoPreviewCanvas" width="320" height="56" class="h-full w-auto block"></canvas>
+          <div class="absolute inset-y-0 left-0 right-0 flex items-center pointer-events-none">
+            <div class="w-full h-[1px] bg-[#f4a940]/50"></div>
+          </div>
+          <div id="panoProgressBar" class="absolute bottom-0 left-0 h-1 bg-[#f4a940] transition-all duration-100" style="width: 0%;"></div>
+        </div>
+        <div class="text-xs text-zinc-300">
+          수평선에 맞춰 천천히 오른쪽으로 이동하세요. (데모 모드에서는 자동으로 파노라마를 회전·스티칭합니다)
+        </div>
+      </div>
+
+      <!-- Live Director Whisper Bar -->
+      <div class="absolute inset-x-2.5 bottom-2.5 z-20 flex flex-col gap-2 pointer-events-none">
+        <!-- Toast notification -->
+        <div id="toast" class="hidden self-center glass-strong px-3.5 py-2 rounded-full text-xs text-[#f7e7c8] border-[#f4a940]/40 shadow-xl"></div>
+
+        <!-- Single-line concise AI photographer coaching -->
+        <div class="flex items-center justify-between gap-2">
+          <div id="coachBar" class="glass px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs min-w-0 max-w-full pointer-events-auto">
+            <span id="coachIcon" class="text-[#f4a940] shrink-0 font-bold">◎</span>
+            <span id="coachText" class="truncate text-zinc-100">장면과 빛을 읽는 중입니다...</span>
+          </div>
+          <button id="btnAskQuick" type="button"
+            class="glass px-3 py-1.5 rounded-xl text-xs font-medium text-[#f4a940] border-[#f4a940]/45 whitespace-nowrap shrink-0 pointer-events-auto active:scale-95">
+            주제 질문
+          </button>
+        </div>
+      </div>
+
+      <!-- Shutter Flash Layer -->
+      <div id="flashLayer" class="absolute inset-0 bg-white opacity-0 pointer-events-none z-40"></div>
+
+      <!-- Interactive Theme Dialog Sheet (asks "이번 프레임의 주제는 무엇으로 할까요?") -->
+      <section id="themeSheet" class="hidden absolute inset-x-2 bottom-2 z-40 glass-strong rounded-2xl p-3.5 shadow-2xl space-y-3 border-[#f4a940]/35">
+        <div class="flex items-start justify-between gap-2">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-1.5 text-xs text-[#f4a940] font-semibold">
+              <span>작가의 시선</span>
+              <span id="sheetSceneMeta" class="mono text-zinc-400 font-normal"></span>
+            </div>
+            <p id="sheetQuestion" class="text-sm font-medium text-zinc-50 leading-snug">
+              현재 장면에 어울리는 이야기가 보입니다. 이번 컷의 주제는 무엇으로 할까요?
+            </p>
+          </div>
+          <button id="btnCloseTheme" type="button" class="text-zinc-400 hover:text-white text-xs px-2 py-1 shrink-0">닫기</button>
+        </div>
+
+        <!-- Ranked Theme Chips -->
+        <div id="themeChips" class="grid grid-cols-2 gap-1.5"></div>
+
+        <!-- Custom Theme Free-text Input -->
+        <form id="customThemeForm" class="flex items-center gap-1.5">
+          <input id="customThemeInput" type="text"
+            placeholder="직접 입력: 예) 비 오는 밤의 고독, 영화 같은 인물..."
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/70 border border-white/15 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#f4a940]" />
+          <button type="submit"
+            class="px-3.5 py-2 rounded-xl bg-[#f4a940] text-black text-xs font-semibold shrink-0 active:scale-95">
+            적용
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <!-- BOTTOM CONTROL DECK -->
+    <footer class="relative z-30 px-3 pt-2 safe-bottom space-y-2 bg-[#060608]">
+
+      <!-- Active Precision Slider Dial (appears when tapping any parameter chip) -->
+      <div id="dialDrawer" class="hidden glass rounded-xl px-3 py-2 space-y-1.5">
+        <div class="flex items-center justify-between text-xs gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="dialTitle" class="font-semibold text-zinc-100">색온도</span>
+            <span id="dialTag" class="mono px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">SIM</span>
+            <span id="dialVal" class="mono text-[#f4a940] font-semibold">5500K</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnDialResetAI" type="button" class="px-2 py-0.5 rounded border border-[#f4a940]/50 text-[#f4a940] text-xs">AI로 복귀</button>
+            <button id="btnDialClose" type="button" class="px-2 py-0.5 rounded border border-white/15 text-zinc-300 text-xs">완료</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="dialMin" class="mono text-xs text-zinc-500 w-11 text-left">2800</span>
+          <input id="dialSlider" type="range" class="dial-slider flex-1" />
+          <span id="dialMax" class="mono text-xs text-zinc-500 w-11 text-right">8500</span>
+        </div>
+      </div>
+
+      <!-- Compact Film Stock / Tone-Curve LUT Strip -->
+      <div id="lutStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button data-lut="none" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">표준</button>
+        <button data-lut="p400" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-[#f4a940] bg-[#f4a940]/18 text-[#f7e7c8] whitespace-nowrap shrink-0">P400 포트라</button>
+        <button data-lut="c800" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">C800 시네</button>
+        <button data-lut="lmon" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">LMON 흑백</button>
+        <button data-lut="k64" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">K64 코다</button>
+        <button data-lut="v50" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">V50 벨비아</button>
+        <button data-lut="teal" type="button" class="lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0">TEAL 극장</button>
+      </div>
+
+      <!-- Compact Live Optical Parameter Strip (Tap to override & lock) -->
+      <div id="paramStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button data-param="shutter" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[68px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">셔터 <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valShutter" class="mono text-xs font-semibold text-zinc-100">1/250</span>
+        </button>
+        <button data-param="aperture" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[68px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">조리개 <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valAperture" class="mono text-xs font-semibold text-zinc-100">f/2.8</span>
+        </button>
+        <button data-param="iso" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[62px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">ISO <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valISO" class="mono text-xs font-semibold text-zinc-100">100</span>
+        </button>
+        <button data-param="kelvin" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[70px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">색온도 <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valKelvin" class="mono text-xs font-semibold text-zinc-100">5500K</span>
+        </button>
+        <button data-param="tint" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[58px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">WB <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valTint" class="mono text-xs font-semibold text-zinc-100">0</span>
+        </button>
+        <button data-param="contrast" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[64px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">대비 <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valContrast" class="mono text-xs font-semibold text-zinc-100">+12</span>
+        </button>
+        <button data-param="ev" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[62px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">EV <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valEV" class="mono text-xs font-semibold text-zinc-100">-0.3</span>
+        </button>
+        <button data-param="sat" type="button" class="param-chip glass px-2.5 py-1.5 rounded-lg shrink-0 flex flex-col items-start min-w-[62px]">
+          <span class="text-xs text-zinc-400 flex items-center gap-1">채도 <span class="lock-dot w-1.5 h-1.5 rounded-full bg-[#45d49b]"></span></span>
+          <span id="valSat" class="mono text-xs font-semibold text-zinc-100">100%</span>
+        </button>
+      </div>
+
+      <!-- Zoom Lenses & Shooting Modes -->
+      <div class="flex items-center justify-between gap-2">
+        <div id="zoomStrip" class="flex items-center gap-1 bg-white/5 p-0.5 rounded-full border border-white/10">
+          <button data-zoom="0.5" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300">0.5</button>
+          <button data-zoom="1" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs bg-[#f4a940] text-black font-semibold">1x</button>
+          <button data-zoom="2" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300">2x</button>
+          <button data-zoom="3" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300">3x</button>
+          <button data-zoom="5" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300">5x</button>
+        </div>
+
+        <div id="modeStrip" class="flex items-center gap-1 bg-white/5 p-0.5 rounded-full border border-white/10">
+          <button data-mode="auto" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs bg-white/15 text-[#f4a940] font-semibold">AI</button>
+          <button data-mode="manual" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">M</button>
+          <button data-mode="pano" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">PANO</button>
+        </div>
+      </div>
+
+      <!-- Shutter Deck -->
+      <div class="flex items-center justify-between px-4 pt-1">
+        <!-- Gallery Button -->
+        <button id="btnGallery" type="button" class="relative w-12 h-12 rounded-xl overflow-hidden border border-white/25 bg-zinc-900 flex items-center justify-center active:scale-95" aria-label="촬영 갤러리">
+          <img id="lastThumb" alt="" class="w-full h-full object-cover hidden" />
+          <svg id="emptyThumbIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-zinc-500">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <path d="M21 15l-5-5L5 21"></path>
+          </svg>
+          <span id="galleryCount" class="hidden absolute bottom-0.5 right-0.5 mono px-1 rounded bg-black/80 text-xs text-[#f4a940]">0</span>
+        </button>
+
+        <!-- Primary Shutter -->
+        <button id="btnShutter" type="button"
+          class="relative w-[72px] h-[72px] rounded-full border-[3px] border-white/90 flex items-center justify-center active:scale-95 transition"
+          aria-label="셔터 촬영">
+          <span id="shutterInner" class="w-[58px] h-[58px] rounded-full bg-[#f4f2ec] transition-all duration-150"></span>
+        </button>
+
+        <!-- Peak Auto-Shutter Toggle -->
+        <button id="btnAutoShutter" type="button"
+          class="w-14 h-12 rounded-xl glass flex flex-col items-center justify-center text-xs text-zinc-300 active:scale-95"
+          title="구도 점수가 높아지면 자동으로 셔터 실행">
+          <span class="font-semibold" id="autoShutterLabel">자동컷</span>
+          <span class="text-xs text-zinc-500" id="autoShutterSub">OFF</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- GALLERY & PHOTOGRAPHER NOTES MODAL -->
+    <div id="galleryModal" class="hidden fixed inset-0 z-50 flex flex-col safe-top safe-bottom" style="background:#060608;">
+      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-100">작가의 필름 롤</h2>
+          <p id="gallerySubtitle" class="text-xs text-zinc-400">저장된 컷과 촬영 노트</p>
+        </div>
+        <button id="btnCloseGallery" type="button" class="glass px-3 py-1.5 rounded-full text-xs text-zinc-100">닫기</button>
+      </div>
+
+      <!-- Grid view -->
+      <div id="galleryGridWrap" class="flex-1 overflow-y-auto p-3">
+        <div id="galleryEmpty" class="h-full flex flex-col items-center justify-center text-center gap-2 text-zinc-500">
+          <p class="text-sm">아직 촬영된 사진이 없습니다.</p>
+          <p class="text-xs">주제를 고르고 구도를 맞춘 뒤 셔터를 눌러보세요.</p>
+        </div>
+        <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Detail view -->
+      <div id="galleryDetail" class="hidden flex-1 flex flex-col overflow-y-auto p-4 gap-3">
+        <button id="btnBackGrid" type="button" class="self-start glass px-3 py-1 rounded-full text-xs text-zinc-200">← 목록으로</button>
+        <div class="shrink-0 rounded-xl overflow-hidden bg-black border border-white/10 max-h-[52dvh] p-1 flex items-center justify-center">
+          <img id="detailImg" alt="촬영 사진" class="max-w-full max-h-[50dvh] object-contain" />
+        </div>
+        <div class="glass rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="detailTheme" class="text-sm font-semibold text-[#f4a940]"></span>
+            <span id="detailScore" class="mono text-xs px-2 py-0.5 rounded-full bg-[#f4a940]/15 text-[#f7e7c8]"></span>
+          </div>
+          <p id="detailNote" class="text-xs text-zinc-200 leading-relaxed"></p>
+          <div id="detailCritique" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1.5">
+            <div class="rounded-xl bg-[#45d49b]/10 border border-[#45d49b]/25 px-2.5 py-2">
+              <div class="text-xs font-semibold text-[#45d49b] mb-0.5">잘된 점</div>
+              <div id="detailGood" class="text-xs text-zinc-100 leading-snug"></div>
+            </div>
+            <div class="rounded-xl bg-[#f4a940]/10 border border-[#f4a940]/25 px-2.5 py-2">
+              <div class="text-xs font-semibold text-[#f4a940] mb-0.5">다음 컷 조언</div>
+              <div id="detailTip" class="text-xs text-zinc-100 leading-snug"></div>
+            </div>
+          </div>
+          <div id="detailExif" class="mono text-xs text-zinc-400 pt-2 border-t border-white/10 flex flex-wrap gap-x-3 gap-y-1"></div>
+          <div id="detailLocation" class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="mono text-zinc-300" id="detailCoords">GPS 미기록</div>
+            <div class="flex items-center gap-2">
+              <span id="detailExifTag" class="mono px-2 py-0.5 rounded bg-[#45d49b]/15 text-[#45d49b]">EXIF 내장됨</span>
+              <a id="detailMapLink" href="#" target="_blank" rel="noopener noreferrer"
+                class="hidden px-2.5 py-0.5 rounded-full border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8] hover:bg-[#f4a940]/25">
+                지도에서 보기
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pb-4">
+          <button id="btnDownloadPhoto" type="button" class="flex-1 py-2.5 rounded-xl bg-[#f4a940] text-black text-xs font-semibold">사진 저장 (JPEG)</button>
+          <button id="btnSharePhoto" type="button" class="glass px-4 py-2.5 rounded-xl text-xs text-zinc-100">공유</button>
+          <button id="btnDownloadNote" type="button" class="glass px-3 py-2.5 rounded-xl text-xs text-zinc-200">노트 JSON</button>
+          <button id="btnDeletePhoto" type="button" class="glass px-3 py-2.5 rounded-xl text-xs text-[#f25f5c]">삭제</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. STATE & CONSTANTS
+      // ============================================================
+      const SHUTTER_STOPS = [1/4000, 1/2000, 1/1000, 1/500, 1/250, 1/125, 1/60, 1/30, 1/15, 1/8, 1/4, 1/2, 1];
+      const APERTURE_STOPS = [1.4, 1.8, 2.0, 2.8, 4.0, 5.6, 8.0, 11, 16];
+      const ISO_STOPS = [50, 100, 200, 400, 800, 1600, 3200];
+
+      // Real Film Emulation Stocks (characteristic tone curve + split-toning + halation)
+      const FILM_STOCKS = {
+        none: { id: 'none', code: 'STD',  name: '표준 네추럴',    lift: 0.00, toe: 1.00, roll: 1.00, sh: [0, 0, 0],          hi: [0, 0, 0],          halation: 0.00, satMul: 1.00, bw: false },
+        p400: { id: 'p400', code: 'P400', name: '포트라 400',     lift: 0.035,toe: 0.88, roll: 0.96, sh: [-0.015, 0.005, 0.02], hi: [0.04, 0.02, -0.025], halation: 0.14, satMul: 0.94, bw: false },
+        c800: { id: 'c800', code: 'C800', name: '시네스틸 800T',  lift: 0.03, toe: 0.96, roll: 0.97, sh: [-0.05, 0.015, 0.065], hi: [0.055, 0.01, -0.03], halation: 0.44, satMul: 1.08, bw: false },
+        lmon: { id: 'lmon', code: 'LMON', name: '라이카 모노',    lift: 0.01, toe: 1.28, roll: 0.94, sh: [0, 0, 0],          hi: [0.01, 0.008, 0.004], halation: 0.06, satMul: 0.00, bw: true },
+        k64:  { id: 'k64',  code: 'K64',  name: '코다크롬 64',    lift: 0.015,toe: 1.16, roll: 0.95, sh: [0.01, -0.005, -0.025], hi: [0.055, 0.025, -0.035], halation: 0.20, satMul: 1.06, bw: false },
+        v50:  { id: 'v50',  code: 'V50',  name: '벨비아 50',      lift: 0.00, toe: 1.22, roll: 0.98, sh: [-0.025, 0.01, 0.03], hi: [0.025, 0.015, -0.01], halation: 0.10, satMul: 1.26, bw: false },
+        teal: { id: 'teal', code: 'TEAL', name: '시네마 틸&오렌지',lift: 0.04, toe: 1.10, roll: 0.94, sh: [-0.065, 0.02, 0.065], hi: [0.07, 0.022, -0.05], halation: 0.22, satMul: 1.02, bw: false }
+      };
+
+      const THEME_DEFAULT_LUT = {
+        solitude: 'p400',
+        chiaroscuro: 'lmon',
+        decisive: 'k64',
+        portrait: 'p400',
+        neon: 'c800',
+        golden: 'k64',
+        architecture: 'teal',
+        panorama: 'v50'
+      };
+
+      const FORMATS = {
+        'FULL':  { label: 'FULL', ratio: null },
+        '3:2':   { label: '3:2 Leica', ratio: 3 / 2 },
+        '4:3':   { label: '4:3', ratio: 4 / 3 },
+        '16:9':  { label: '16:9 Cinema', ratio: 16 / 9 },
+        '65:24': { label: 'XPan 65:24', ratio: 65 / 24 },
+        '1:1':   { label: '1:1 6×6', ratio: 1 },
+        '4:5':   { label: '4:5 Portrait', ratio: 4 / 5 }
+      };
+
+      function buildFilmLUT(stockId, samples = 17) {
+        const s = FILM_STOCKS[stockId] || FILM_STOCKS.none;
+        const r = [], g = [], b = [];
+        const evalCh = (x, sh, hi) => {
+          // Authentic S-curve with toe contrast, black lift, and creamy highlight roll-off
+          const c = x < 0.5
+            ? 0.5 * Math.pow(x * 2, s.toe)
+            : 1 - 0.5 * Math.pow((1 - x) * 2, 1 / Math.max(0.75, Math.min(1.3, 2 - s.toe * 0.85)));
+          const rolled = s.lift + (s.roll - s.lift) * c;
+          const shW = Math.pow(1 - x, 1.8);
+          const hiW = Math.pow(x, 1.8);
+          return clamp(rolled + sh * shW + hi * hiW, 0, 1);
+        };
+        for (let i = 0; i < samples; i++) {
+          const x = i / (samples - 1);
+          r.push(evalCh(x, s.sh[0], s.hi[0]));
+          g.push(evalCh(x, s.sh[1], s.hi[1]));
+          b.push(evalCh(x, s.sh[2], s.hi[2]));
+        }
+        return { r, g, b };
+      }
+
+      // High-resolution 256-entry LUT cache for pixel-accurate JPEG exports
+      const lut256Cache = {};
+      function getLUT256(stockId) {
+        if (!lut256Cache[stockId]) {
+          const raw = buildFilmLUT(stockId, 256);
+          lut256Cache[stockId] = {
+            r: raw.r.map(v => Math.round(v * 255)),
+            g: raw.g.map(v => Math.round(v * 255)),
+            b: raw.b.map(v => Math.round(v * 255))
+          };
+        }
+        return lut256Cache[stockId];
+      }
+
+      const THEMES = [
+        {
+          id: 'solitude',
+          name: '고독과 침묵',
+          short: '넓은 여백 · 쿨톤 · 저채도',
+          guide: 'thirds',
+          ev: -0.6,
+          kelvin: 4650,
+          tint: -4,
+          contrast: 22,
+          sat: 64,
+          aperture: 2.8,
+          shutterPref: 1/250,
+          isoPref: 100,
+          zoom: 2,
+          grain: 0.24,
+          vignette: 0.62,
+          intent: '피사체를 한쪽 교차점에 두고 넓은 여백과 차가운 색온도로 정적의 감정을 극대화합니다.'
+        },
+        {
+          id: 'chiaroscuro',
+          name: '빛과 그림자의 기하학',
+          short: '흑백 대비 · 하이라이트 보존',
+          guide: 'diagonal',
+          ev: -1.1,
+          kelvin: 5200,
+          tint: 0,
+          contrast: 52,
+          sat: 0,
+          aperture: 5.6,
+          shutterPref: 1/500,
+          isoPref: 100,
+          zoom: 1,
+          grain: 0.34,
+          vignette: 0.68,
+          intent: '암부를 과감히 눌러 명암의 경계를 선명하게 만들고 대각선 빛줄기로 기하학적 긴장을 줍니다.'
+        },
+        {
+          id: 'decisive',
+          name: '역동적 결정적 순간',
+          short: '고속 셔터 · 동결 · 광각 스냅',
+          guide: 'thirds',
+          ev: -0.2,
+          kelvin: 5600,
+          tint: 2,
+          contrast: 26,
+          sat: 108,
+          aperture: 4.0,
+          shutterPref: 1/1000,
+          isoPref: 400,
+          zoom: 1,
+          grain: 0.16,
+          vignette: 0.32,
+          intent: '움직임을 칼같이 동결하는 셔터 우선 세팅으로 피사체가 황금 교차점에 닿는 찰나를 잡습니다.'
+        },
+        {
+          id: 'portrait',
+          name: '시네마틱 인물',
+          short: 'f/1.8 심도 · 웜톤 · 망원 압축',
+          guide: 'golden',
+          ev: 0.2,
+          kelvin: 5950,
+          tint: 6,
+          contrast: 8,
+          sat: 96,
+          aperture: 1.8,
+          shutterPref: 1/250,
+          isoPref: 100,
+          zoom: 3,
+          grain: 0.14,
+          vignette: 0.44,
+          intent: '망원 화각의 압축감과 얕은 심도로 배경을 부드럽게 분리하고 따뜻한 피부 톤을 살립니다.'
+        },
+        {
+          id: 'neon',
+          name: '네온 & 블루아워',
+          short: '4100K · 야간 고대비 · 색감 보존',
+          guide: 'frame',
+          ev: -0.5,
+          kelvin: 4150,
+          tint: 10,
+          contrast: 30,
+          sat: 128,
+          aperture: 1.8,
+          shutterPref: 1/60,
+          isoPref: 800,
+          zoom: 1,
+          grain: 0.26,
+          vignette: 0.56,
+          intent: '차가운 하늘 톤과 따뜻한 인공 광원의 보색 대비를 유지하면서 광원 하이라이트 날림을 막습니다.'
+        },
+        {
+          id: 'golden',
+          name: '황금빛 필름 서정',
+          short: '6400K · 부드러운 대비 · 그레인',
+          guide: 'golden',
+          ev: 0.1,
+          kelvin: 6450,
+          tint: 4,
+          contrast: 10,
+          sat: 105,
+          aperture: 2.8,
+          shutterPref: 1/500,
+          isoPref: 100,
+          zoom: 2,
+          grain: 0.28,
+          vignette: 0.48,
+          intent: '석양의 온도를 고스란히 품은 웜톤과 부드러운 필름 그레인으로 아날로그 정서를 담습니다.'
+        },
+        {
+          id: 'architecture',
+          name: '건축의 대칭',
+          short: '정밀 수평 · f/8 선예도 · 광각',
+          guide: 'symmetry',
+          ev: -0.3,
+          kelvin: 5300,
+          tint: -2,
+          contrast: 34,
+          sat: 86,
+          aperture: 8.0,
+          shutterPref: 1/250,
+          isoPref: 100,
+          zoom: 0.5,
+          grain: 0.10,
+          vignette: 0.35,
+          intent: '엄격한 수평과 중심축 대칭에 맞춰 렌즈 왜곡과 기울어짐을 최소화한 정갈한 프레임을 구성합니다.'
+        },
+        {
+          id: 'panorama',
+          name: '와이드 파노라마 서사',
+          short: '파노라마 모드 자동 전환',
+          guide: 'thirds',
+          ev: -0.2,
+          kelvin: 5700,
+          tint: 0,
+          contrast: 18,
+          sat: 106,
+          aperture: 8.0,
+          shutterPref: 1/500,
+          isoPref: 100,
+          zoom: 1,
+          grain: 0.08,
+          vignette: 0.22,
+          intent: '풍경의 호흡을 온전히 담기 위해 노출과 색온도를 고정하고 다중 프레임을 매끄럽게 스티칭합니다.'
+        }
+      ];
+
+      const PARAM_META = {
+        shutter:  { title: '셔터스피드', min: 0, max: SHUTTER_STOPS.length - 1, step: 1, fmt: i => formatShutter(SHUTTER_STOPS[i]) },
+        aperture: { title: '조리개 (심도)', min: 0, max: APERTURE_STOPS.length - 1, step: 1, fmt: i => `f/${APERTURE_STOPS[i].toFixed(1)}` },
+        iso:      { title: '감도 ISO', min: 0, max: ISO_STOPS.length - 1, step: 1, fmt: i => `${ISO_STOPS[i]}` },
+        kelvin:   { title: '색온도 (Kelvin)', min: 2800, max: 8500, step: 50, fmt: v => `${Math.round(v)}K` },
+        tint:     { title: 'WB 틴트 (G↔M)', min: -40, max: 40, step: 1, fmt: v => (v > 0 ? `+${v}M` : v < 0 ? `${v}G` : '0') },
+        contrast: { title: '콘트라스트', min: -30, max: 70, step: 1, fmt: v => (v > 0 ? `+${v}` : `${v}`) },
+        ev:       { title: '노출 보정 (EV)', min: -2.0, max: 2.0, step: 0.1, fmt: v => (v > 0 ? `+${Number(v).toFixed(1)}` : Number(v).toFixed(1)) },
+        sat:      { title: '채도 (0%=흑백)', min: 0, max: 160, step: 2, fmt: v => `${Math.round(v)}%` }
+      };
+
+      const state = {
+        source: 'demo',          // 'camera' | 'demo' | 'import'
+        demoScene: 0,            // 0 golden, 1 bluehour, 2 arch
+        demoPan: 0,              // -1..1 horizontal pan offset for pano demo
+        facing: 'environment',
+        stream: null,
+        track: null,
+        caps: {},
+        mode: 'auto',            // 'auto' | 'manual' | 'pano'
+        activeTheme: THEMES[0],
+        themeAskedOnce: false,
+        customUserIntent: '',
+        guidePref: 'auto',       // 'auto' | 'thirds' | 'golden' | 'diagonal' | 'symmetry' | 'frame'
+        showHist: true,
+        showLevel: true,
+        showZebra: false,
+        showPeaking: false,
+        soundOn: true,
+        torchOn: false,
+        autoShutter: false,
+        lastAutoShutterAt: 0,
+        lutId: 'p400',           // 'none' | 'p400' | 'c800' | 'lmon' | 'k64' | 'v50' | 'teal'
+        formatId: 'FULL',        // 'FULL' | '3:2' | '4:3' | '16:9' | '65:24' | '1:1' | '4:5'
+        compareRaw: false,
+        frameExport: false,
+        gpsEnabled: false,
+        gpsWatchId: null,
+        gps: null,               // { lat, lng, alt, accuracy, heading, ts }
+
+        // Current applied optical parameters (smoothed via EMA)
+        params: {
+          shutterIdx: 4,         // 1/250
+          apertureIdx: 3,        // f/2.8
+          isoIdx: 1,             // 100
+          kelvin: 5500,
+          tint: 0,
+          contrast: 16,
+          ev: -0.2,
+          sat: 100,
+          zoom: 1.0,
+          grain: 0.18,
+          vignette: 0.42
+        },
+        locks: {
+          shutter: false, aperture: false, iso: false, kelvin: false,
+          tint: false, contrast: false, ev: false, sat: false
+        },
+        activeDial: null,
+
+        // Subject anchor (manual tap overrides auto centroid)
+        anchor: null,            // { x: 0..1, y: 0..1, expiresAt }
+
+        // Real-time Vision Analysis results
+        analysis: {
+          luma: 118,
+          std: 48,
+          shadowCrush: 4,
+          clipPct: 1.2,
+          estKelvin: 5400,
+          tintBias: 0,
+          lightLabel: '균형 광선',
+          cx: 0.5,
+          cy: 0.5,
+          edgeHoriz: 0.5,
+          edgeVert: 0.5,
+          edgeDiag: 0.3,
+          motion: 0.04,
+          compScore: 76,
+          targetX: 0.33,
+          targetY: 0.38,
+          activeGuide: 'thirds'
+        },
+
+        // Device orientation (real gyro or subtle demo sway)
+        gyro: { roll: 0, pitch: 0, yaw: 0, heading: null, real: false },
+
+        // Hysteresis for director coaching text
+        coachMsg: '장면과 빛을 분석하고 있습니다...',
+        coachUpdatedAt: 0,
+        lastPeakHapticAt: 0,
+
+        // Panorama stitching state
+        pano: {
+          active: false,
+          frames: [],
+          progress: 0,
+          startYaw: 0,
+          baseLuma: 120,
+          timer: null,
+          lastCaptureAt: 0
+        },
+
+        // Captured gallery items
+        photos: [],
+        activePhotoId: null
+      };
+
+      // ============================================================
+      // 2. DOM REFERENCES
+      // ============================================================
+      const $ = id => document.getElementById(id);
+      const videoEl = $('videoEl');
+      const demoCanvas = $('demoCanvas');
+      const demoCtx = demoCanvas.getContext('2d');
+      const importImg = $('importImg');
+      const mediaLayer = $('mediaLayer');
+      const bokehLayer = $('bokehLayer');
+      const grainLayer = $('grainLayer');
+      const vignetteLayer = $('vignetteLayer');
+      const overlayCanvas = $('overlayCanvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const guideSvg = $('guideSvg');
+      const histCanvas = $('histCanvas');
+      const histCtx = histCanvas.getContext('2d');
+      const wbMatrix = $('wbMatrix');
+      const viewfinder = $('viewfinder');
+      const panoPreviewCanvas = $('panoPreviewCanvas');
+      const panoPreviewCtx = panoPreviewCanvas.getContext('2d');
+
+      // Offscreen vision analysis canvas (fast 160x120)
+      const anaCanvas = document.createElement('canvas');
+      anaCanvas.width = 160;
+      anaCanvas.height = 120;
+      const anaCtx = anaCanvas.getContext('2d', { willReadFrequently: true });
+      let prevGray = null;
+
+      // ============================================================
+      // 3. UTILITIES
+      // ============================================================
+      function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function formatShutter(sec) {
+        if (sec >= 1) return `${sec.toFixed(0)}"`;
+        return `1/${Math.round(1 / sec)}`;
+      }
+      function nearestIdx(arr, target) {
+        let best = 0, diff = Infinity;
+        arr.forEach((val, i) => {
+          const d = Math.abs(Math.log(val) - Math.log(target));
+          if (d < diff) { diff = d; best = i; }
+        });
+        return best;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, ms = 2200) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+      }
+
+      function playShutterSound() {
+        if (!state.soundOn) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          // Crisp dual mechanical leaf-shutter click
+          const makeClick = (offset, freq, gainVal, dur) => {
+            const bufferSize = Math.floor(ctx.sampleRate * dur);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = freq;
+            filter.Q.value = 1.4;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(gainVal, now + offset);
+            src.connect(filter).connect(gain).connect(ctx.destination);
+            src.start(now + offset);
+          };
+          makeClick(0, 1900, 0.35, 0.032);
+          makeClick(0.048, 1250, 0.22, 0.038);
+          setTimeout(() => ctx.close(), 300);
+        } catch (_) {}
+      }
+
+      function haptic(ms = 18) {
+        if (navigator.vibrate) try { navigator.vibrate(ms); } catch (_) {}
+      }
+
+      // Compute Kelvin/Tint RGB gains (camera WB physics: higher K = warmer image)
+      function getWBGains(kelvin, tint) {
+        const kNorm = clamp((kelvin - 5500) / 3000, -1, 1);
+        const tNorm = clamp(tint / 40, -1, 1);
+        const r = clamp(1 + kNorm * 0.24 + tNorm * 0.06, 0.72, 1.32);
+        const g = clamp(1 - tNorm * 0.14 + Math.abs(kNorm) * -0.02, 0.76, 1.24);
+        const b = clamp(1 - kNorm * 0.26 + tNorm * 0.06, 0.70, 1.36);
+        return { r, g, b };
+      }
+
+      function updateFormatMask() {
+        const mt = $('maskTop'), mb = $('maskBottom'), ml = $('maskLeft'), mr = $('maskRight');
+        const fmt = FORMATS[state.formatId] || FORMATS.FULL;
+        const rect = viewfinder.getBoundingClientRect();
+        if (!fmt.ratio || state.mode === 'pano' || rect.width < 10 || rect.height < 10) {
+          mt.style.display = mb.style.display = ml.style.display = mr.style.display = 'none';
+          return;
+        }
+        const curRatio = rect.width / rect.height;
+        if (fmt.ratio > curRatio) {
+          // Letterbox top/bottom (e.g. XPan 65:24 or 16:9)
+          const innerH = rect.width / fmt.ratio;
+          const bar = Math.max(0, (rect.height - innerH) / 2);
+          mt.style.display = mb.style.display = 'block';
+          ml.style.display = mr.style.display = 'none';
+          mt.style.height = `${bar.toFixed(1)}px`;
+          mb.style.height = `${bar.toFixed(1)}px`;
+        } else {
+          // Pillarbox left/right (e.g. 1:1 or 4:5 on landscape)
+          const innerW = rect.height * fmt.ratio;
+          const bar = Math.max(0, (rect.width - innerW) / 2);
+          ml.style.display = mr.style.display = 'block';
+          mt.style.display = mb.style.display = 'none';
+          ml.style.width = `${bar.toFixed(1)}px`;
+          mr.style.width = `${bar.toFixed(1)}px`;
+        }
+      }
+
+      // Apply live grading + real LUT curve + zoom + bokeh + halation + grain + vignette at 60fps
+      function applyLiveVisualGrade() {
+        const p = state.params;
+        const stock = FILM_STOCKS[state.lutId] || FILM_STOCKS.none;
+        const visualZoom = getEffectiveCropZoom();
+        const txTarget = state.source === 'camera' ? videoEl : (state.source === 'import' ? importImg : demoCanvas);
+        const mirrorX = (state.source === 'camera' && state.facing === 'user') ? -1 : 1;
+        txTarget.style.transform = `scale(${(visualZoom * mirrorX).toFixed(3)}, ${visualZoom.toFixed(3)})`;
+        txTarget.style.transformOrigin = '50% 50%';
+        updateFormatMask();
+
+        // Instant Before/After raw stock camera bypass
+        if (state.compareRaw) {
+          mediaLayer.style.filter = 'none';
+          bokehLayer.style.opacity = '0';
+          grainLayer.style.opacity = '0';
+          vignetteLayer.style.opacity = '0';
+          $('halationLayer').style.opacity = '0';
+          $('rawBadge').classList.remove('hidden');
+          return;
+        }
+        $('rawBadge').classList.add('hidden');
+
+        // 1. Kelvin & WB Tint matrix
+        const { r, g, b } = getWBGains(p.kelvin, p.tint);
+        wbMatrix.setAttribute('values',
+          `${r.toFixed(3)} 0 0 0 0  0 ${g.toFixed(3)} 0 0 0  0 0 ${b.toFixed(3)} 0 0  0 0 0 1 0`
+        );
+
+        // 2. Real Film Stock Characteristic Tone Curve LUT
+        const lut = buildFilmLUT(state.lutId, 17);
+        $('lutR').setAttribute('tableValues', lut.r.map(v => v.toFixed(3)).join(' '));
+        $('lutG').setAttribute('tableValues', lut.g.map(v => v.toFixed(3)).join(' '));
+        $('lutB').setAttribute('tableValues', lut.b.map(v => v.toFixed(3)).join(' '));
+
+        const brightness = clamp(Math.pow(2, p.ev * 0.45), 0.45, 1.85);
+        const contrast = clamp(1 + p.contrast / 100, 0.65, 1.85);
+        const sat = stock.bw ? 0 : clamp((p.sat / 100) * stock.satMul, 0, 1.9);
+        const filterStr = `url(#auteur-wb-filter) brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)}) saturate(${sat.toFixed(3)})`;
+        mediaLayer.style.filter = filterStr;
+
+        // 3. Simulated Aperture Bokeh (strong edge blur at f/1.4, razor sharp at f/8+)
+        const fNum = APERTURE_STOPS[p.apertureIdx];
+        const blurPx = fNum < 4.5 ? clamp((4.5 - fNum) * 2.1, 0, 7.2) : 0;
+        const focusX = state.anchor ? state.anchor.x * 100 : state.analysis.cx * 100;
+        const focusY = state.anchor ? state.anchor.y * 100 : state.analysis.cy * 100;
+        if (blurPx > 0.25) {
+          bokehLayer.style.opacity = '1';
+          bokehLayer.style.backdropFilter = `blur(${blurPx.toFixed(1)}px)`;
+          bokehLayer.style.webkitBackdropFilter = `blur(${blurPx.toFixed(1)}px)`;
+          const mask = `radial-gradient(ellipse 38% 42% at ${focusX.toFixed(1)}% ${focusY.toFixed(1)}%, transparent 45%, rgba(0,0,0,0.92) 96%)`;
+          bokehLayer.style.maskImage = mask;
+          bokehLayer.style.webkitMaskImage = mask;
+        } else {
+          bokehLayer.style.opacity = '0';
+        }
+
+        // 4. Subtle analog halation glow, grain, vignette
+        $('halationLayer').style.opacity = String(clamp(stock.halation * 0.85, 0, 0.55));
+        grainLayer.style.opacity = String(clamp(p.grain, 0, 0.45));
+        vignetteLayer.style.opacity = String(clamp(p.vignette, 0, 0.85));
+      }
+
+      function getEffectiveCropZoom() {
+        const requested = state.params.zoom;
+        if (state.source === 'camera' && state.caps.zoom && state.track) {
+          const settings = state.track.getSettings ? state.track.getSettings() : {};
+          const hwMax = state.caps.zoom.max || 1;
+          const applied = settings.zoom || 1;
+          if (requested >= state.caps.zoom.min && requested <= hwMax) {
+            // Hardware handles zoom; avoid double scaling
+            return 1.0;
+          }
+          if (requested < 1 && state.caps.zoom.min >= 1) return 1.0;
+          return clamp(requested / Math.max(1, applied), 1, 5);
+        }
+        return clamp(requested, 1, 4.2);
+      }
+
+      // Apply real hardware camera constraints when supported by the phone browser
+      async function syncHardwareConstraints() {
+        if (state.source !== 'camera' || !state.track || !state.track.applyConstraints) return;
+        const adv = {};
+        const caps = state.caps || {};
+        if (caps.zoom) {
+          adv.zoom = clamp(state.params.zoom, caps.zoom.min, caps.zoom.max);
+        }
+        if (caps.exposureCompensation) {
+          adv.exposureCompensation = clamp(state.params.ev, caps.exposureCompensation.min, caps.exposureCompensation.max);
+        }
+        if (caps.colorTemperature && caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual')) {
+          adv.whiteBalanceMode = 'manual';
+          adv.colorTemperature = clamp(state.params.kelvin, caps.colorTemperature.min, caps.colorTemperature.max);
+        }
+        if (caps.iso && state.locks.iso) {
+          adv.iso = clamp(ISO_STOPS[state.params.isoIdx], caps.iso.min, caps.iso.max);
+        }
+        if (caps.torch) {
+          adv.torch = !!state.torchOn;
+        }
+        if (Object.keys(adv).length > 0) {
+          try {
+            await state.track.applyConstraints({ advanced: [adv] });
+          } catch (_) {}
+        }
+      }
+
+      // ============================================================
+      // 4. REAL CAMERA + DEMO SCENE RENDERER + PHOTO IMPORT
+      // ============================================================
+      async function startCamera(facing = state.facing) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('이 브라우저는 카메라 직접 접근을 지원하지 않습니다. 데모/사진 모드로 작동합니다.');
+          switchToDemo();
+          return;
+        }
+        stopCamera();
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            }
+          });
+          state.stream = stream;
+          state.facing = facing;
+          state.track = stream.getVideoTracks()[0];
+          state.caps = (state.track && typeof state.track.getCapabilities === 'function')
+            ? state.track.getCapabilities() : {};
+          videoEl.srcObject = stream;
+          await videoEl.play();
+
+          state.source = 'camera';
+          videoEl.classList.remove('hidden');
+          demoCanvas.classList.add('hidden');
+          importImg.classList.add('hidden');
+          $('demoBar').classList.add('hidden');
+          $('liveDot').className = 'w-2 h-2 rounded-full bg-[#45d49b]';
+          $('sourceLabel').textContent = 'LIVE';
+
+          const hwCount = ['zoom', 'exposureCompensation', 'colorTemperature', 'iso', 'exposureTime']
+            .filter(k => !!state.caps[k]).length;
+          $('hwStatus').textContent = hwCount > 0 ? `HW+${hwCount}` : 'SIM';
+
+          await syncHardwareConstraints();
+          showToast('실제 카메라 연결 완료 · 작가의 눈 분석 가동 중');
+        } catch (err) {
+          showToast('카메라 권한이 필요하거나 기기에서 차단되었습니다. 데모 씬으로 계속합니다.');
+          switchToDemo();
+        }
+      }
+
+      function stopCamera() {
+        if (state.stream) {
+          state.stream.getTracks().forEach(t => t.stop());
+          state.stream = null;
+          state.track = null;
+          state.caps = {};
+        }
+      }
+
+      function switchToDemo() {
+        stopCamera();
+        state.source = 'demo';
+        videoEl.classList.add('hidden');
+        importImg.classList.add('hidden');
+        demoCanvas.classList.remove('hidden');
+        $('demoBar').classList.remove('hidden');
+        $('liveDot').className = 'w-2 h-2 rounded-full bg-[#f4a940]';
+        $('sourceLabel').textContent = '데모 → 카메라';
+        $('hwStatus').textContent = 'DEMO';
+      }
+
+      // Live photorealistic animated demo scenes (with wide virtual world for Panorama stitching!)
+      function resizeDemoCanvas() {
+        const rect = viewfinder.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        demoCanvas.width = Math.max(320, Math.round(rect.width * dpr));
+        demoCanvas.height = Math.max(240, Math.round(rect.height * dpr));
+        overlayCanvas.width = Math.max(320, Math.round(rect.width * dpr));
+        overlayCanvas.height = Math.max(240, Math.round(rect.height * dpr));
+      }
+
+      function renderDemoScene(tSec) {
+        const w = demoCanvas.width;
+        const h = demoCanvas.height;
+        const ctx = demoCtx;
+        const panOffset = state.demoPan * w * 0.55;
+        ctx.save();
+        ctx.clearRect(0, 0, w, h);
+
+        if (state.demoScene === 0) {
+          // Scene 0: Golden Hour City Street (strong backlight, moving walker, long shadows)
+          const sky = ctx.createLinearGradient(0, 0, 0, h * 0.68);
+          sky.addColorStop(0, '#1d2b45');
+          sky.addColorStop(0.45, '#7e5348');
+          sky.addColorStop(0.82, '#e2984f');
+          sky.addColorStop(1, '#ffd48a');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          // Sun disk & glow
+          const sunX = w * 0.66 - panOffset * 0.35;
+          const sunY = h * 0.44;
+          const sunGlow = ctx.createRadialGradient(sunX, sunY, w * 0.02, sunX, sunY, w * 0.46);
+          sunGlow.addColorStop(0, 'rgba(255, 248, 220, 0.95)');
+          sunGlow.addColorStop(0.22, 'rgba(255, 196, 108, 0.55)');
+          sunGlow.addColorStop(1, 'rgba(255, 140, 60, 0)');
+          ctx.fillStyle = sunGlow;
+          ctx.fillRect(0, 0, w, h);
+
+          // Distant skyline parallax
+          ctx.fillStyle = '#251e22';
+          const buildings = [-0.4,-0.25,-0.1,0.03,0.16,0.28,0.44,0.58,0.72,0.85,0.98,1.12,1.28,1.42];
+          buildings.forEach((bx, idx) => {
+            const bw = w * (0.09 + (idx % 3) * 0.035);
+            const bh = h * (0.18 + ((idx * 17) % 10) * 0.034);
+            const x = bx * w - panOffset * 0.65;
+            ctx.fillRect(x, h * 0.64 - bh, bw, bh + 4);
+            // Window sparkles
+            ctx.fillStyle = 'rgba(255,210,130,0.25)';
+            if (idx % 2 === 0) {
+              ctx.fillRect(x + bw * 0.25, h * 0.64 - bh * 0.72, 4, 4);
+              ctx.fillRect(x + bw * 0.55, h * 0.64 - bh * 0.52, 4, 4);
+            }
+            ctx.fillStyle = '#251e22';
+          });
+
+          // Asphalt road + warm sheen
+          const road = ctx.createLinearGradient(0, h * 0.64, 0, h);
+          road.addColorStop(0, '#3a2b28');
+          road.addColorStop(0.28, '#1e191b');
+          road.addColorStop(1, '#0e0c0f');
+          ctx.fillStyle = road;
+          ctx.fillRect(0, h * 0.64, w, h * 0.36);
+
+          // Sun reflection trail on road
+          const refGrad = ctx.createLinearGradient(sunX, h * 0.64, sunX, h);
+          refGrad.addColorStop(0, 'rgba(255, 200, 120, 0.45)');
+          refGrad.addColorStop(1, 'rgba(255, 160, 70, 0)');
+          ctx.fillStyle = refGrad;
+          ctx.beginPath();
+          ctx.moveTo(sunX - w * 0.06, h * 0.64);
+          ctx.lineTo(sunX + w * 0.06, h * 0.64);
+          ctx.lineTo(sunX + w * 0.24, h);
+          ctx.lineTo(sunX - w * 0.24, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Crosswalk leading lines
+          ctx.fillStyle = 'rgba(235, 210, 175, 0.18)';
+          for (let i = -3; i <= 5; i++) {
+            const x = w * 0.5 + i * w * 0.12 - panOffset;
+            ctx.beginPath();
+            ctx.moveTo(x - w * 0.03, h * 0.78);
+            ctx.lineTo(x + w * 0.03, h * 0.78);
+            ctx.lineTo(x + w * 0.055, h * 0.85);
+            ctx.lineTo(x - w * 0.055, h * 0.85);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Streetlamp on left
+          const lampX = w * 0.18 - panOffset * 1.1;
+          ctx.strokeStyle = '#120f12';
+          ctx.lineWidth = Math.max(3, w * 0.008);
+          ctx.beginPath();
+          ctx.moveTo(lampX, h * 0.96);
+          ctx.lineTo(lampX, h * 0.22);
+          ctx.lineTo(lampX + w * 0.09, h * 0.22);
+          ctx.stroke();
+
+          // Solitary moving walker silhouette
+          const walkerCycle = (tSec * 0.045) % 1;
+          const wx = w * (0.24 + Math.sin(tSec * 0.35) * 0.08 + walkerCycle * 0.08) - panOffset;
+          const wy = h * 0.76;
+          const s = h * 0.0018;
+          // Long diagonal shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.48)';
+          ctx.beginPath();
+          ctx.moveTo(wx - 6 * s, wy);
+          ctx.lineTo(wx + 8 * s, wy);
+          ctx.lineTo(wx - 110 * s, wy + 70 * s);
+          ctx.lineTo(wx - 128 * s, wy + 60 * s);
+          ctx.closePath();
+          ctx.fill();
+          // Figure
+          ctx.fillStyle = '#0c0b0e';
+          ctx.beginPath();
+          ctx.arc(wx, wy - 74 * s, 11 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.roundRect(wx - 12 * s, wy - 62 * s, 24 * s, 44 * s, 8 * s);
+          ctx.fill();
+          const stride = Math.sin(tSec * 3.8) * 11 * s;
+          ctx.lineWidth = 7 * s;
+          ctx.strokeStyle = '#0c0b0e';
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(wx - 4 * s, wy - 20 * s); ctx.lineTo(wx - 4 * s + stride, wy);
+          ctx.moveTo(wx + 4 * s, wy - 20 * s); ctx.lineTo(wx + 4 * s - stride, wy);
+          ctx.stroke();
+
+          // Subtle birds drifting in sky
+          ctx.strokeStyle = 'rgba(20,14,16,0.65)';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 3; i++) {
+            const bx = ((tSec * 18 + i * 95) % (w * 1.4)) - w * 0.2 - panOffset * 0.2;
+            const by = h * (0.20 + i * 0.04) + Math.sin(tSec * 3 + i) * 5;
+            ctx.beginPath();
+            ctx.arc(bx - 5, by, 5, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.arc(bx + 5, by, 5, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.stroke();
+          }
+
+        } else if (state.demoScene === 1) {
+          // Scene 1: Blue Hour Harbor & Neon Reflections
+          const sky = ctx.createLinearGradient(0, 0, 0, h * 0.56);
+          sky.addColorStop(0, '#071329');
+          sky.addColorStop(0.55, '#122c55');
+          sky.addColorStop(1, '#2a4a78');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h * 0.56);
+
+          const sea = ctx.createLinearGradient(0, h * 0.56, 0, h);
+          sea.addColorStop(0, '#0c203e');
+          sea.addColorStop(0.5, '#071326');
+          sea.addColorStop(1, '#040914');
+          ctx.fillStyle = sea;
+          ctx.fillRect(0, h * 0.56, w, h * 0.44);
+
+          // Distant harbor bridge lights & neon reflections
+          const lights = [
+            { x: 0.14, c: '#ff7b47' }, { x: 0.26, c: '#ffd166' },
+            { x: 0.39, c: '#ff4d6d' }, { x: 0.54, c: '#5be9ff' },
+            { x: 0.67, c: '#ffae42' }, { x: 0.82, c: '#48d6a8' }, { x: 0.96, c: '#ff6b6b' },
+            { x: 1.12, c: '#ffd166' }, { x: 1.25, c: '#65d6ff' }
+          ];
+          lights.forEach((lt, idx) => {
+            const lx = lt.x * w - panOffset * 0.7;
+            const ly = h * (0.50 + (idx % 2) * 0.03);
+            const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, w * 0.08);
+            glow.addColorStop(0, lt.c);
+            glow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(lx - w * 0.08, ly - w * 0.08, w * 0.16, w * 0.16);
+
+            // Rippling reflection bars
+            for (let r = 0; r < 10; r++) {
+              const ry = h * 0.58 + r * h * 0.038;
+              const rw = (w * 0.055 - r * 1.5) * (0.75 + Math.sin(tSec * 2.4 + idx + r) * 0.25);
+              ctx.fillStyle = lt.c;
+              ctx.globalAlpha = Math.max(0.05, 0.42 - r * 0.035);
+              ctx.fillRect(lx - rw / 2 + Math.sin(tSec * 2 + r) * 4, ry, Math.max(4, rw), 4);
+            }
+            ctx.globalAlpha = 1;
+          });
+
+          // Drifting boat silhouette
+          const bx = w * 0.36 + Math.sin(tSec * 0.25) * w * 0.06 - panOffset;
+          const by = h * 0.65 + Math.sin(tSec * 1.5) * 3;
+          ctx.fillStyle = '#070b14';
+          ctx.beginPath();
+          ctx.moveTo(bx - w * 0.08, by);
+          ctx.lineTo(bx + w * 0.08, by);
+          ctx.lineTo(bx + w * 0.055, by + h * 0.036);
+          ctx.lineTo(bx - w * 0.055, by + h * 0.036);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillRect(bx - w * 0.005, by - h * 0.09, 3, h * 0.09);
+          // Warm cabin lantern
+          ctx.fillStyle = '#ffcf70';
+          ctx.beginPath();
+          ctx.arc(bx + w * 0.025, by - h * 0.015, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else {
+          // Scene 2: Minimalist Concrete Architecture & Diagonal Hard Light
+          const wall = ctx.createLinearGradient(0, 0, w, h);
+          wall.addColorStop(0, '#2a2e33');
+          wall.addColorStop(0.5, '#191c20');
+          wall.addColorStop(1, '#0d0f12');
+          ctx.fillStyle = wall;
+          ctx.fillRect(0, 0, w, h);
+
+          // Dramatic diagonal sun beam cutting across concrete
+          const shift = Math.sin(tSec * 0.4) * w * 0.03 - panOffset * 0.6;
+          const beam = ctx.createLinearGradient(w * 0.2, 0, w * 0.85, h);
+          beam.addColorStop(0, 'rgba(255, 244, 224, 0.92)');
+          beam.addColorStop(0.65, 'rgba(220, 214, 204, 0.72)');
+          beam.addColorStop(1, 'rgba(180, 178, 174, 0.25)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(w * 0.05 + shift, 0);
+          ctx.lineTo(w * 0.48 + shift, 0);
+          ctx.lineTo(w * 0.96 + shift, h);
+          ctx.lineTo(w * 0.52 + shift, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Architectural concrete ribs / symmetry columns
+          ctx.fillStyle = '#111317';
+          for (let i = -2; i <= 4; i++) {
+            const rx = w * (0.12 + i * 0.24) - panOffset;
+            ctx.fillRect(rx, 0, w * 0.032, h * 0.72);
+          }
+
+          // Floor plane
+          const floor = ctx.createLinearGradient(0, h * 0.72, 0, h);
+          floor.addColorStop(0, '#25262a');
+          floor.addColorStop(1, '#0a0b0d');
+          ctx.fillStyle = floor;
+          ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+          // Floor light trapezoid
+          ctx.fillStyle = 'rgba(245, 238, 222, 0.46)';
+          ctx.beginPath();
+          ctx.moveTo(w * 0.42 + shift, h * 0.72);
+          ctx.lineTo(w * 0.76 + shift, h * 0.72);
+          ctx.lineTo(w * 0.92 + shift, h);
+          ctx.lineTo(w * 0.54 + shift, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // Solitary figure standing in beam
+          const fx = w * 0.61 - panOffset * 0.85;
+          const fy = h * 0.74;
+          const s = h * 0.0021;
+          ctx.fillStyle = '#090a0c';
+          ctx.beginPath();
+          ctx.arc(fx, fy - 76 * s, 10 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(fx - 10 * s, fy - 64 * s, 20 * s, 64 * s);
+        }
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 5. '작가의 눈' REAL-TIME COMPUTER VISION PIPELINE
+      // ============================================================
+      function analyzeCurrentFrame() {
+        const aw = anaCanvas.width, ah = anaCanvas.height;
+        const src = state.source === 'camera' ? videoEl : (state.source === 'import' ? importImg : demoCanvas);
+        if (state.source === 'camera' && (!videoEl.videoWidth || !videoEl.videoHeight)) return;
+        if (state.source === 'import' && !importImg.complete) return;
+
+        try {
+          anaCtx.drawImage(src, 0, 0, aw, ah);
+        } catch (_) { return; }
+
+        const img = anaCtx.getImageData(0, 0, aw, ah);
+        const d = img.data;
+        const total = aw * ah;
+
+        const histL = new Uint32Array(64);
+        const histR = new Uint32Array(64);
+        const histG = new Uint32Array(64);
+        const histB = new Uint32Array(64);
+        const gray = new Float32Array(total);
+
+        let sumL = 0, sumSq = 0, sumR = 0, sumG = 0, sumB = 0;
+        let clipHigh = 0, crushLow = 0;
+
+        for (let i = 0, p = 0; i < total; i++, p += 4) {
+          const r = d[p], g = d[p + 1], b = d[p + 2];
+          const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          gray[i] = l;
+          sumL += l; sumSq += l * l;
+          sumR += r; sumG += g; sumB += b;
+          if (l >= 240) clipHigh++;
+          if (l <= 14) crushLow++;
+          histL[Math.min(63, l >> 2)]++;
+          histR[Math.min(63, r >> 2)]++;
+          histG[Math.min(63, g >> 2)]++;
+          histB[Math.min(63, b >> 2)]++;
+        }
+
+        const meanL = sumL / total;
+        const stdL = Math.sqrt(Math.max(0, sumSq / total - meanL * meanL));
+        const shadowCrush = (crushLow / total) * 100;
+        const clipPct = (clipHigh / total) * 100;
+
+        // Ambient Kelvin estimate from R/B ratio
+        const rbRatio = (sumR + 1) / (sumB + 1);
+        const estKelvin = Math.round(clamp(5500 - (rbRatio - 1) * 2600, 2900, 9200));
+        const gmRatio = (sumG + 1) / (((sumR + sumB) / 2) + 1);
+        const tintBias = Math.round(clamp((1 - gmRatio) * 40, -30, 30));
+
+        // Edge energy + Saliency centroid + Directionality (H/V/Diagonal)
+        let wSum = 0, wxSum = 0, wySum = 0;
+        let eH = 0, eV = 0, eD = 0;
+        for (let y = 2; y < ah - 2; y += 2) {
+          for (let x = 2; x < aw - 2; x += 2) {
+            const idx = y * aw + x;
+            const gx = gray[idx + 1] - gray[idx - 1];
+            const gy = gray[idx + aw] - gray[idx - aw];
+            const mag = Math.abs(gx) + Math.abs(gy);
+            if (mag > 18) {
+              const weight = mag * (1 - 0.15 * Math.hypot(x / aw - 0.5, y / ah - 0.5));
+              wSum += weight;
+              wxSum += (x / aw) * weight;
+              wySum += (y / ah) * weight;
+            }
+            eV += Math.abs(gx);
+            eH += Math.abs(gy);
+            eD += Math.abs(Math.abs(gx) - Math.abs(gy)) < 12 ? mag : 0;
+          }
+        }
+
+        const autoCx = wSum > 1 ? wxSum / wSum : 0.5;
+        const autoCy = wSum > 1 ? wySum / wSum : 0.5;
+
+        // Motion score (frame difference)
+        let motion = 0;
+        if (prevGray && state.source !== 'import') {
+          let diffSum = 0;
+          for (let i = 0; i < total; i += 4) {
+            diffSum += Math.abs(gray[i] - prevGray[i]);
+          }
+          motion = clamp(diffSum / ((total / 4) * 55), 0, 1);
+        }
+        prevGray = gray;
+
+        // Light character classification
+        let lightLabel = '부드러운 확산광';
+        if (meanL < 72 && stdL > 38) lightLabel = '야간/로우키 고대비';
+        else if (meanL < 82) lightLabel = '저조도 · 블루아워';
+        else if (clipPct > 8 && shadowCrush > 10) lightLabel = '강한 역광 · 명암 극단';
+        else if (stdL > 62) lightLabel = '하드 라이트 · 강한 대비';
+        else if (meanL > 172) lightLabel = '하이키 · 밝은 광원';
+        else if (rbRatio > 1.24) lightLabel = '따뜻한 골든아워';
+        else if (rbRatio < 0.86) lightLabel = '차가운 쿨톤 빛';
+
+        // Subject anchor overrides auto centroid briefly
+        const now = Date.now();
+        let cx = autoCx, cy = autoCy;
+        if (state.anchor && now < state.anchor.expiresAt) {
+          cx = state.anchor.x;
+          cy = state.anchor.y;
+        }
+
+        // Smooth values with EMA to eliminate jitter
+        const a = state.analysis;
+        a.luma = lerp(a.luma, meanL, 0.25);
+        a.std = lerp(a.std, stdL, 0.25);
+        a.shadowCrush = lerp(a.shadowCrush, shadowCrush, 0.25);
+        a.clipPct = lerp(a.clipPct, clipPct, 0.25);
+        a.estKelvin = Math.round(lerp(a.estKelvin, estKelvin, 0.18));
+        a.tintBias = Math.round(lerp(a.tintBias, tintBias, 0.18));
+        a.lightLabel = lightLabel;
+        a.cx = lerp(a.cx, cx, 0.24);
+        a.cy = lerp(a.cy, cy, 0.24);
+        const eTot = Math.max(1, eH + eV);
+        a.edgeHoriz = eH / eTot;
+        a.edgeVert = eV / eTot;
+        a.edgeDiag = eD / Math.max(1, eTot * 1.4);
+        a.motion = lerp(a.motion, motion, 0.35);
+
+        // Determine active guide
+        a.activeGuide = state.guidePref === 'auto' ? state.activeTheme.guide : state.guidePref;
+
+        // Pick optimal target intersection point near subject
+        const targets = a.activeGuide === 'symmetry'
+          ? [{ x: 0.5, y: 0.45 }]
+          : a.activeGuide === 'golden'
+            ? [{ x: 0.382, y: 0.382 }, { x: 0.618, y: 0.382 }, { x: 0.382, y: 0.618 }, { x: 0.618, y: 0.618 }]
+            : [{ x: 0.333, y: 0.333 }, { x: 0.667, y: 0.333 }, { x: 0.333, y: 0.667 }, { x: 0.667, y: 0.667 }];
+        let bestT = targets[0], bestD = Infinity;
+        targets.forEach(t => {
+          const dist = Math.hypot(t.x - a.cx, t.y - a.cy);
+          if (dist < bestD) { bestD = dist; bestT = t; }
+        });
+        a.targetX = bestT.x;
+        a.targetY = bestT.y;
+
+        // Composition Score (0-100)
+        const alignScore = clamp(100 - bestD * 145, 25, 100);
+        const levelPenalty = clamp(Math.abs(state.gyro.roll) * 4.2, 0, 28);
+        const clipPenalty = clamp(a.clipPct * 2.2, 0, 22);
+        const contrastBonus = clamp((a.std - 28) * 0.35, -6, 12);
+        const rawComp = clamp(alignScore - levelPenalty - clipPenalty + contrastBonus, 22, 99);
+        a.compScore = Math.round(lerp(a.compScore, rawComp, 0.22));
+
+        // Update UI readouts & monitoring canvases
+        if (state.showHist) drawHistogram(histL, histR, histG, histB);
+        drawAnalysisOverlays(gray, aw, ah);
+        runAuteurEngine();
+        updateDirectorHUD();
+
+        // Offer theme question once after first stable read
+        if (!state.themeAskedOnce && state.source !== 'import') {
+          state.themeAskedOnce = true;
+          setTimeout(() => {
+            if ($('themeSheet').classList.contains('hidden')) openThemeSheet();
+          }, 950);
+        }
+      }
+
+      // Draw crisp RGB/Luma Histogram
+      function drawHistogram(histL, histR, histG, histB) {
+        const w = histCanvas.width, h = histCanvas.height;
+        histCtx.clearRect(0, 0, w, h);
+        histCtx.fillStyle = 'rgba(0,0,0,0.45)';
+        histCtx.fillRect(0, 0, w, h);
+
+        let maxV = 1;
+        for (let i = 1; i < 63; i++) {
+          maxV = Math.max(maxV, histL[i], histR[i], histG[i], histB[i]);
+        }
+
+        const plot = (bins, color, fill) => {
+          histCtx.beginPath();
+          histCtx.moveTo(0, h);
+          for (let i = 0; i < 64; i++) {
+            const x = (i / 63) * w;
+            const y = h - clamp(bins[i] / maxV, 0, 1) * (h - 3);
+            histCtx.lineTo(x, y);
+          }
+          histCtx.lineTo(w, h);
+          histCtx.closePath();
+          if (fill) { histCtx.fillStyle = fill; histCtx.fill(); }
+          histCtx.strokeStyle = color;
+          histCtx.lineWidth = 1;
+          histCtx.stroke();
+        };
+        plot(histR, 'rgba(242,95,92,0.55)');
+        plot(histG, 'rgba(69,212,155,0.55)');
+        plot(histB, 'rgba(92,168,242,0.55)');
+        plot(histL, 'rgba(255,250,238,0.82)', 'rgba(255,250,238,0.16)');
+
+        const cw = $('clipWarn');
+        if (state.analysis.clipPct > 6) { cw.textContent = 'HIGH!'; cw.className = 'mono text-[#f25f5c] font-semibold'; }
+        else if (state.analysis.shadowCrush > 18) { cw.textContent = 'LOW'; cw.className = 'mono text-[#f4a940]'; }
+        else { cw.textContent = 'OK'; cw.className = 'mono text-[#45d49b]'; }
+        $('estKelvin').textContent = `${state.analysis.estKelvin}K`;
+      }
+
+      // Draw Zebra clipping & Focus Peaking overlays directly on viewfinder
+      function drawAnalysisOverlays(gray, aw, ah) {
+        const w = overlayCanvas.width, h = overlayCanvas.height;
+        overlayCtx.clearRect(0, 0, w, h);
+        if (!state.showZebra && !state.showPeaking) return;
+
+        const sx = w / aw, sy = h / ah;
+        if (state.showZebra) {
+          overlayCtx.fillStyle = 'rgba(242, 95, 92, 0.42)';
+          for (let y = 0; y < ah; y += 2) {
+            for (let x = 0; x < aw; x += 2) {
+              if (gray[y * aw + x] >= 238 && ((x + y) % 4 === 0)) {
+                overlayCtx.fillRect(x * sx, y * sy, sx * 1.9, sy * 1.9);
+              }
+            }
+          }
+        }
+        if (state.showPeaking) {
+          overlayCtx.fillStyle = 'rgba(69, 212, 155, 0.72)';
+          for (let y = 1; y < ah - 1; y += 2) {
+            for (let x = 1; x < aw - 1; x += 2) {
+              const idx = y * aw + x;
+              const mag = Math.abs(gray[idx + 1] - gray[idx - 1]) + Math.abs(gray[idx + aw] - gray[idx - aw]);
+              if (mag > 68) {
+                overlayCtx.fillRect(x * sx, y * sy, Math.max(2, sx * 0.9), Math.max(2, sy * 0.9));
+              }
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. AUTONOMOUS 'AUTO-AUTEUR' PARAMETER ENGINE
+      // ============================================================
+      function runAuteurEngine() {
+        if (state.mode === 'manual') {
+          updateParamStripUI();
+          applyLiveVisualGrade();
+          return;
+        }
+        const a = state.analysis;
+        const th = state.activeTheme;
+        const p = state.params;
+
+        // Calculate adaptive targets combining Theme Intent + Live Scene Light
+        let targetEV = th.ev;
+        if (a.clipPct > 7) targetEV -= 0.45;
+        else if (a.luma < 65) targetEV += 0.35;
+        targetEV = clamp(targetEV, -2.0, 2.0);
+
+        // Shutter speed respects motion risk & handheld inverse focal rule
+        let targetShutter = th.shutterPref;
+        if (a.motion > 0.25) targetShutter = Math.min(targetShutter, 1/500);
+        if (a.motion > 0.45) targetShutter = Math.min(targetShutter, 1/1000);
+        const minHandheld = 1 / Math.max(60, 26 * p.zoom);
+        if (a.luma > 95) targetShutter = Math.min(targetShutter, minHandheld);
+        const targetShutterIdx = nearestIdx(SHUTTER_STOPS, targetShutter);
+
+        // ISO adjusts naturally to light level
+        let targetISO = th.isoPref;
+        if (a.luma < 70) targetISO = Math.max(targetISO, 800);
+        else if (a.luma < 100) targetISO = Math.max(targetISO, 200);
+        else if (a.luma > 165) targetISO = 100;
+        const targetISOIdx = nearestIdx(ISO_STOPS, targetISO);
+
+        // Color temperature blends theme emotional warmth with ambient reading
+        const ambientBias = (5500 - a.estKelvin) * 0.14;
+        const targetKelvin = clamp(th.kelvin + ambientBias, 3000, 8200);
+        const targetTint = clamp(th.tint + a.tintBias * 0.2, -30, 30);
+
+        // Smooth EMA update only for unlocked parameters
+        if (!state.locks.ev) p.ev = lerp(p.ev, targetEV, 0.22);
+        if (!state.locks.kelvin) p.kelvin = Math.round(lerp(p.kelvin, targetKelvin, 0.16));
+        if (!state.locks.tint) p.tint = Math.round(lerp(p.tint, targetTint, 0.18));
+        if (!state.locks.contrast) p.contrast = Math.round(lerp(p.contrast, th.contrast + (a.std < 32 ? 8 : 0), 0.18));
+        if (!state.locks.sat) p.sat = Math.round(lerp(p.sat, th.sat, 0.22));
+        if (!state.locks.shutter) p.shutterIdx = targetShutterIdx;
+        if (!state.locks.iso) p.isoIdx = targetISOIdx;
+        if (!state.locks.aperture) p.apertureIdx = nearestIdx(APERTURE_STOPS, th.aperture);
+        p.grain = lerp(p.grain, th.grain, 0.2);
+        p.vignette = lerp(p.vignette, th.vignette, 0.2);
+
+        updateParamStripUI();
+        applyLiveVisualGrade();
+      }
+
+      // ============================================================
+      // 7. ADAPTIVE COMPOSITION GUIDE & DIRECTOR HUD
+      // ============================================================
+      function renderCompositionGuide() {
+        const a = state.analysis;
+        const g = a.activeGuide;
+        const stroke = 'rgba(255,255,255,0.28)';
+        const accent = 'rgba(244,169,64,0.82)';
+        let svg = '';
+
+        if (state.mode === 'pano') {
+          svg += `<line x1="0" y1="50" x2="100" y2="50" stroke="${accent}" stroke-width="0.4" stroke-dasharray="2 1.5"/>`;
+          svg += `<line x1="50" y1="30" x2="50" y2="70" stroke="${stroke}" stroke-width="0.3"/>`;
+        } else if (g === 'thirds') {
+          svg += `<line x1="33.3" y1="0" x2="33.3" y2="100" stroke="${stroke}" stroke-width="0.32"/>`;
+          svg += `<line x1="66.7" y1="0" x2="66.7" y2="100" stroke="${stroke}" stroke-width="0.32"/>`;
+          svg += `<line x1="0" y1="33.3" x2="100" y2="33.3" stroke="${stroke}" stroke-width="0.32"/>`;
+          svg += `<line x1="0" y1="66.7" x2="100" y2="66.7" stroke="${stroke}" stroke-width="0.32"/>`;
+          [[33.3,33.3],[66.7,33.3],[33.3,66.7],[66.7,66.7]].forEach(([x,y]) => {
+            svg += `<circle cx="${x}" cy="${y}" r="0.9" fill="${accent}" opacity="0.7"/>`;
+          });
+        } else if (g === 'golden') {
+          svg += `<line x1="38.2" y1="0" x2="38.2" y2="100" stroke="${stroke}" stroke-width="0.28"/>`;
+          svg += `<line x1="61.8" y1="0" x2="61.8" y2="100" stroke="${stroke}" stroke-width="0.28"/>`;
+          svg += `<line x1="0" y1="38.2" x2="100" y2="38.2" stroke="${stroke}" stroke-width="0.28"/>`;
+          svg += `<line x1="0" y1="61.8" x2="100" y2="61.8" stroke="${stroke}" stroke-width="0.28"/>`;
+          // Clean Fibonacci curve path toward focus quadrant
+          const flipX = a.targetX > 0.5 ? 'translate(100,0) scale(-1,1)' : '';
+          svg += `<path transform="${flipX}" d="M 100 100 A 61.8 61.8 0 0 1 38.2 38.2 A 23.6 23.6 0 0 1 61.8 14.6 A 14.6 14.6 0 0 1 76.4 29.2 A 9 9 0 0 1 67.4 38.2" fill="none" stroke="${accent}" stroke-width="0.45" opacity="0.72"/>`;
+        } else if (g === 'diagonal') {
+          svg += `<line x1="0" y1="100" x2="100" y2="0" stroke="${accent}" stroke-width="0.34" stroke-dasharray="2.5 2"/>`;
+          svg += `<line x1="0" y1="0" x2="100" y2="100" stroke="${stroke}" stroke-width="0.28" stroke-dasharray="2 2"/>`;
+        } else if (g === 'symmetry') {
+          svg += `<line x1="50" y1="0" x2="50" y2="100" stroke="${accent}" stroke-width="0.38" stroke-dasharray="2 1.8"/>`;
+          svg += `<line x1="0" y1="50" x2="100" y2="50" stroke="${stroke}" stroke-width="0.32"/>`;
+          svg += `<rect x="25" y="16" width="50" height="68" fill="none" stroke="${stroke}" stroke-width="0.28"/>`;
+        } else if (g === 'frame') {
+          svg += `<rect x="10" y="12" width="80" height="76" fill="none" stroke="${accent}" stroke-width="0.38" stroke-dasharray="3 2"/>`;
+          svg += `<line x1="50" y1="12" x2="50" y2="18" stroke="${accent}" stroke-width="0.38"/>`;
+          svg += `<line x1="50" y1="82" x2="50" y2="88" stroke="${accent}" stroke-width="0.38"/>`;
+        }
+
+        // Vector guidance line from current subject centroid to target intersection
+        if (state.mode !== 'pano') {
+          const d = Math.hypot(a.targetX - a.cx, a.targetY - a.cy);
+          if (d > 0.05) {
+            svg += `<line x1="${(a.cx*100).toFixed(1)}" y1="${(a.cy*100).toFixed(1)}" x2="${(a.targetX*100).toFixed(1)}" y2="${(a.targetY*100).toFixed(1)}" stroke="${accent}" stroke-width="0.42" stroke-dasharray="1.6 1.2" opacity="0.82"/>`;
+          }
+        }
+        guideSvg.innerHTML = svg;
+      }
+
+      function updateDirectorHUD() {
+        const a = state.analysis;
+        const rect = viewfinder.getBoundingClientRect();
+        renderCompositionGuide();
+
+        // Markers
+        const sd = $('subjectDot');
+        const tm = $('targetMarker');
+        if (state.mode === 'pano') {
+          sd.classList.add('hidden'); tm.classList.add('hidden');
+        } else {
+          sd.classList.remove('hidden'); tm.classList.remove('hidden');
+          sd.style.left = `${(a.cx * 100).toFixed(1)}%`;
+          sd.style.top = `${(a.cy * 100).toFixed(1)}%`;
+          tm.style.left = `${(a.targetX * 100).toFixed(1)}%`;
+          tm.style.top = `${(a.targetY * 100).toFixed(1)}%`;
+        }
+
+        // Leveler
+        $('leveler').classList.toggle('hidden', !state.showLevel);
+        const roll = clamp(state.gyro.roll, -15, 15);
+        const isLevel = Math.abs(roll) < 1.2;
+        $('levelBar').style.transform = `rotate(${(-roll).toFixed(1)}deg)`;
+        $('levelBar').style.backgroundColor = isLevel ? 'rgba(69,212,155,0.92)' : 'rgba(244,169,64,0.85)';
+        $('levelDeg').textContent = `${roll.toFixed(1)}°`;
+        $('levelDeg').style.color = isLevel ? '#45d49b' : '#f4f2ec';
+
+        // Badges
+        $('lightBadge').textContent = a.lightLabel;
+        $('scoreBadge').textContent = `구도 ${a.compScore}점`;
+
+        // Peak moment glow & optional auto-shutter
+        const isPeak = state.mode !== 'pano' && a.compScore >= 82 && Math.abs(state.gyro.roll) < 2.2 && a.clipPct < 6;
+        $('peakGlow').style.opacity = isPeak ? '1' : '0';
+        $('btnShutter').classList.toggle('peak-pulse', isPeak);
+        if (isPeak && Date.now() - state.lastPeakHapticAt > 4000) {
+          state.lastPeakHapticAt = Date.now();
+          haptic(20);
+        }
+        if (isPeak && state.autoShutter && Date.now() - state.lastAutoShutterAt > 3600) {
+          state.lastAutoShutterAt = Date.now();
+          showToast('결정적 순간 포착 · 자동 셔터!');
+          capturePhoto(true);
+        }
+
+        // Hysteresis coaching message (hold minimum 1.8s so it never flickers)
+        const now = Date.now();
+        if (now - state.coachUpdatedAt > 1800) {
+          let msg = '';
+          let icon = '◎';
+          if (state.mode === 'pano') {
+            msg = state.pano.active ? '수평을 유지하며 천천히 이동 중...' : '파노라마 준비 완료 · 셔터로 스캔 시작';
+            icon = '↔';
+          } else if (a.clipPct > 8.5) {
+            msg = '강한 역광 · 하이라이트 보존을 위해 노출을 낮췄습니다';
+            icon = '☀';
+          } else if (Math.abs(state.gyro.roll) >= 2.8) {
+            msg = `수평이 ${roll > 0 ? '오른쪽' : '왼쪽'}으로 ${Math.abs(roll).toFixed(1)}° 기울어짐`;
+            icon = '∠';
+          } else {
+            const dx = a.cx - a.targetX;
+            const dy = a.cy - a.targetY;
+            if (Math.hypot(dx, dy) > 0.08) {
+              const horiz = Math.abs(dx) > Math.abs(dy);
+              if (horiz) msg = dx > 0 ? '카메라를 조금 오른쪽으로 옮겨 교차점에 배치하세요' : '카메라를 조금 왼쪽으로 옮겨 교차점에 배치하세요';
+              else msg = dy > 0 ? '시선을 조금 낮추어 피사체를 위로 끌어올리세요' : '카메라를 살짝 위로 기울여 여백을 확보하세요';
+              icon = horiz ? (dx > 0 ? '→' : '←') : (dy > 0 ? '↓' : '↑');
+            } else if (a.motion > 0.35) {
+              msg = '움직임 감지 · 고속 셔터로 피사체를 동결 중입니다';
+              icon = '⚡';
+            } else if (isPeak) {
+              msg = `결정적 순간 (${a.compScore}점) · 지금 셔터를 누르세요`;
+              icon = '★';
+            } else {
+              msg = `${state.activeTheme.name} · ${state.params.kelvin}K · 균형 양호`;
+              icon = '✓';
+            }
+          }
+          if (msg !== state.coachMsg) {
+            state.coachMsg = msg;
+            state.coachUpdatedAt = now;
+            $('coachText').textContent = msg;
+            $('coachIcon').textContent = icon;
+          }
+        }
+      }
+
+      // ============================================================
+      // 8. THEME DIALOG & CUSTOM KOREAN INTENT INTERPRETER
+      // ============================================================
+      function rankThemesForScene() {
+        const a = state.analysis;
+        return [...THEMES].map(t => {
+          let score = 0;
+          if (t.id === 'chiaroscuro' && (a.std > 55 || a.clipPct > 5)) score += 3;
+          if (t.id === 'neon' && a.luma < 85) score += 4;
+          if (t.id === 'golden' && a.estKelvin < 5000) score += 3;
+          if (t.id === 'solitude' && a.std > 40) score += 2;
+          if (t.id === 'decisive' && a.motion > 0.14) score += 4;
+          if (t.id === 'architecture' && (a.edgeVert > 0.54 || a.edgeHoriz > 0.58)) score += 3;
+          if (t.id === 'portrait') score += 1.5;
+          if (t.id === 'panorama' && a.edgeHoriz > 0.54) score += 2;
+          return { ...t, score };
+        }).sort((x, y) => y.score - x.score).slice(0, 4);
+      }
+
+      function openThemeSheet() {
+        const a = state.analysis;
+        $('sheetSceneMeta').textContent = `${a.lightLabel} · ${a.estKelvin}K`;
+        const q = a.clipPct > 6
+          ? '강한 역광과 드라마틱한 명암이 보입니다. 이번 컷의 주제는 무엇으로 할까요?'
+          : a.luma < 85
+            ? '어스름한 빛과 인공 광원이 돋보입니다. 어떤 정서로 담아볼까요?'
+            : a.std > 52
+              ? '강렬한 빛과 그림자가 만나는 장면입니다. 이번 프레임의 주제를 선택해 주세요.'
+              : '빛이 부드럽게 퍼져 있습니다. 이 장면에 어떤 이야기를 입힐까요?';
+        $('sheetQuestion').textContent = q;
+
+        const ranked = rankThemesForScene();
+        const wrap = $('themeChips');
+        wrap.innerHTML = '';
+        ranked.forEach(t => {
+          const isActive = state.activeTheme.id === t.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `text-left px-3 py-2 rounded-xl border transition active:scale-95 ${
+            isActive
+              ? 'border-[#f4a940] bg-[#f4a940]/18 text-[#f7e7c8]'
+              : 'border-white/12 bg-white/5 text-zinc-100 hover:border-white/30'
+          }`;
+          btn.innerHTML = `<div class="text-xs font-semibold truncate">${t.name}</div><div class="text-xs text-zinc-400 truncate mt-0.5">${t.short}</div>`;
+          btn.addEventListener('click', () => {
+            applyTheme(t, t.name);
+            $('themeSheet').classList.add('hidden');
+          });
+          wrap.appendChild(btn);
+        });
+        $('themeSheet').classList.remove('hidden');
+      }
+
+      function interpretCustomTheme(text) {
+        const q = text.trim();
+        if (!q) return null;
+        const lower = q.toLowerCase();
+        const custom = {
+          id: 'custom-' + Date.now(),
+          name: q.slice(0, 18),
+          short: '사용자 의도 맞춤 세팅',
+          guide: 'thirds',
+          ev: -0.2,
+          kelvin: 5500,
+          tint: 0,
+          contrast: 20,
+          sat: 98,
+          aperture: 2.8,
+          shutterPref: 1/250,
+          isoPref: 100,
+          zoom: 1,
+          grain: 0.18,
+          vignette: 0.42,
+          intent: `"${q}" 의도를 해석해 빛·색온도·구도를 맞춤 설정했습니다.`
+        };
+
+        const reasons = [];
+        if (/파노라마|넓게|풍경|바다|산|스카이라인|panorama|wide/.test(lower)) {
+          custom.zoom = 1; custom.aperture = 8.0; custom.sat = 108;
+          custom.isPano = true;
+          reasons.push('광활한 호흡을 위해 파노라마 모드');
+        }
+        if (/흑백|모노|b&w|bw|그림자|명암|느와르|실루엣/.test(lower)) {
+          custom.sat = 0; custom.contrast = 48; custom.ev = -0.9; custom.grain = 0.34;
+          custom.guide = 'diagonal';
+          reasons.push('흑백 고대비와 하이라이트 억제(-0.9EV)');
+        }
+        if (/고독|쓸쓸|침묵|조용|비|안개|외로|우울|미니멀|여백/.test(lower)) {
+          custom.kelvin = 4500; custom.sat = Math.min(custom.sat, 62); custom.ev = Math.min(custom.ev, -0.5);
+          custom.vignette = 0.62; custom.guide = 'thirds'; custom.zoom = Math.max(custom.zoom, 2);
+          reasons.push('차가운 색온도(4500K)·절제된 채도·넓은 여백');
+        }
+        if (/따뜻|온기|카페|석양|노을|필름|아날로그|빈티지|그리움|황금|가을/.test(lower)) {
+          custom.kelvin = 6500; custom.tint = 5; custom.contrast = 12; custom.grain = 0.28;
+          custom.guide = 'golden';
+          reasons.push('따뜻한 필름 톤(6500K)과 미세 그레인');
+        }
+        if (/야경|네온|밤|도시|불빛|새벽|블루|night|neon/.test(lower)) {
+          custom.kelvin = 4150; custom.tint = 9; custom.ev = -0.5; custom.isoPref = 800;
+          custom.shutterPref = 1/60; custom.aperture = 1.8; custom.sat = 126; custom.guide = 'frame';
+          reasons.push('야간 블루아워 색온도(4150K)와 네온 색감 보존');
+        }
+        if (/인물|얼굴|뒷모습|시선|감성|아웃포커|보케|portrait/.test(lower)) {
+          custom.aperture = 1.8; custom.zoom = 3; custom.guide = 'golden';
+          custom.ev = Math.max(custom.ev, 0.1);
+          reasons.push('망원 압축(3x)과 f/1.8 얕은 심도 시뮬레이션');
+        }
+        if (/역동|빠른|달리|점프|스포츠|차|순간|거리|스냅|action|street/.test(lower)) {
+          custom.shutterPref = 1/1000; custom.isoPref = 400; custom.contrast = Math.max(custom.contrast, 26);
+          reasons.push('피사체 동결을 위한 고속 셔터(1/1000s)');
+        }
+        if (/대칭|건축|건물|기하|정면|직선|arch/.test(lower)) {
+          custom.guide = 'symmetry'; custom.aperture = 8.0; custom.zoom = 0.5;
+          reasons.push('대칭 구도 가이드와 f/8 깊은 선예도');
+        }
+        if (reasons.length > 0) {
+          custom.intent = `"${q}" 의도 반영: ${reasons.join(' · ')}.`;
+        }
+        return custom;
+      }
+
+      function setFilmLUT(lutId, quiet = false) {
+        if (!FILM_STOCKS[lutId]) return;
+        state.lutId = lutId;
+        state.compareRaw = false;
+        $('btnCompare').classList.remove('border-[#f4a940]', 'text-[#f4a940]');
+        document.querySelectorAll('.lut-btn').forEach(btn => {
+          const on = btn.dataset.lut === lutId;
+          btn.className = on
+            ? 'lut-btn mono px-2.5 py-1 rounded-full text-xs border border-[#f4a940] bg-[#f4a940]/18 text-[#f7e7c8] whitespace-nowrap shrink-0'
+            : 'lut-btn mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-300 whitespace-nowrap shrink-0';
+        });
+        applyLiveVisualGrade();
+        if (!quiet) showToast(`필름 룩: ${FILM_STOCKS[lutId].name}`, 1500);
+      }
+
+      function setFormat(fmtId, quiet = false) {
+        if (!FORMATS[fmtId]) return;
+        state.formatId = fmtId;
+        document.querySelectorAll('#formatPicker button[data-format]').forEach(btn => {
+          const on = btn.dataset.format === fmtId;
+          btn.className = on
+            ? 'px-1.5 py-1.5 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]'
+            : 'px-1.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300';
+        });
+        updateFormatMask();
+        if (!quiet) showToast(`포맷 변경: ${FORMATS[fmtId].label}`, 1500);
+      }
+
+      function applyTheme(theme, rawIntent = '') {
+        state.activeTheme = theme;
+        state.customUserIntent = rawIntent || theme.name;
+        $('activeThemeName').textContent = theme.name;
+
+        // Unlock params so AI applies the chosen theme cleanly
+        Object.keys(state.locks).forEach(k => state.locks[k] = false);
+        state.params.shutterIdx = nearestIdx(SHUTTER_STOPS, theme.shutterPref);
+        state.params.apertureIdx = nearestIdx(APERTURE_STOPS, theme.aperture);
+        state.params.isoIdx = nearestIdx(ISO_STOPS, theme.isoPref);
+        state.params.kelvin = theme.kelvin;
+        state.params.tint = theme.tint;
+        state.params.contrast = theme.contrast;
+        state.params.ev = theme.ev;
+        state.params.sat = theme.sat;
+        state.params.grain = theme.grain;
+        state.params.vignette = theme.vignette;
+        setZoom(theme.zoom, true);
+
+        // Automatically match best film stock LUT to theme
+        const recLut = THEME_DEFAULT_LUT[theme.id] || (theme.sat === 0 ? 'lmon' : theme.kelvin >= 6200 ? 'k64' : theme.kelvin <= 4300 ? 'c800' : 'p400');
+        setFilmLUT(recLut, true);
+
+        if (theme.id === 'panorama' || theme.isPano) {
+          setMode('pano');
+        } else if (state.mode === 'pano') {
+          setMode('auto');
+        } else {
+          state.mode = 'auto';
+          updateModeButtons();
+        }
+
+        state.coachMsg = `${theme.name} · ${FILM_STOCKS[recLut].code} 적용: ${theme.short}`;
+        state.coachUpdatedAt = Date.now();
+        $('coachText').textContent = state.coachMsg;
+        updateParamStripUI();
+        applyLiveVisualGrade();
+        syncHardwareConstraints();
+        showToast(`"${theme.name}" + ${FILM_STOCKS[recLut].name} 세팅 완료`, 2400);
+      }
+
+      // ============================================================
+      // 9. CAPTURE, FILM LUT, CRITIQUE, INDEXED-DB & PANORAMA
+      // ============================================================
+      const DB_NAME = 'auteurcam_db';
+      const DB_STORE = 'photos';
+      function openPhotoDB() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('No IDB')); return; }
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async function savePhotoToDB(rec) {
+        try {
+          const db = await openPhotoDB();
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(rec);
+        } catch (_) {}
+      }
+      async function deletePhotoFromDB(id) {
+        try {
+          const db = await openPhotoDB();
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).delete(id);
+        } catch (_) {}
+      }
+      async function loadPhotosFromDB() {
+        try {
+          const db = await openPhotoDB();
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).getAll();
+          req.onsuccess = () => {
+            const rows = (req.result || []).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+            if (rows.length > 0) {
+              state.photos = rows;
+              updateGalleryBadge();
+            }
+          };
+        } catch (_) {}
+      }
+
+      function generatePhotographerCritique(isPano) {
+        const a = state.analysis;
+        const p = state.params;
+        const stock = FILM_STOCKS[state.lutId] || FILM_STOCKS.none;
+        const goods = [];
+        const tips = [];
+
+        if (isPano) {
+          goods.push(`노출·색온도(${p.kelvin}K)를 고정해 경계 이음새 없이 파노라마 서사를 담았습니다.`);
+          tips.push('다음 파노라마에서는 수평선을 화면 상단 또는 하단 1/3선에 두면 더 극적인 공간감이 살아납니다.');
+          return { good: goods[0], tip: tips[0] };
+        }
+
+        if (Math.abs(state.gyro.roll) < 1.3) goods.push(`수평이 ${state.gyro.roll.toFixed(1)}°로 매우 안정적입니다.`);
+        if (a.compScore >= 82) goods.push(`구도 점수 ${a.compScore}점 — 시선 교차점 배치가 뛰어납니다.`);
+        else if (a.clipPct < 4 && a.shadowCrush < 14) goods.push('하이라이트와 암부 디테일의 균형이 잘 보존되었습니다.');
+        if (goods.length === 0) goods.push(`${stock.name} 룩과 ${p.kelvin}K 색온도로 "${state.activeTheme.name}" 분위기를 살렸습니다.`);
+
+        if (a.clipPct >= 7) tips.push(`하이라이트가 ${a.clipPct.toFixed(0)}% 과노출되었습니다. 다음 컷은 EV를 -0.7 정도 더 낮춰 보세요.`);
+        else if (Math.abs(state.gyro.roll) >= 2.2) tips.push(`카메라가 ${Math.abs(state.gyro.roll).toFixed(1)}° 기울었습니다. 수평계가 초록색이 될 때 셔터를 눌러보세요.`);
+        else if (Math.hypot(a.cx - a.targetX, a.cy - a.targetY) > 0.11) tips.push('피사체를 점선 교차점 쪽으로 반 걸음 옮기면 시선 집중도가 확 살아납니다.');
+        else if (a.std < 30) tips.push('빛이 다소 평면적입니다. 대비를 +15 이상 올리거나 측광 각도로 이동해 보세요.');
+        else tips.push('균형이 아주 좋습니다! 반 걸음 다가가거나 2x~3x 화각으로 디테일을 압축해 2차 컷을 남겨보세요.');
+
+        return { good: goods.join(' '), tip: tips[0] };
+      }
+
+      function applyMuseumFrame(srcCanvas, exif, themeName, lutName) {
+        const iw = srcCanvas.width, ih = srcCanvas.height;
+        const padX = Math.round(iw * 0.042);
+        const padTop = Math.round(iw * 0.042);
+        const padBottom = Math.round(Math.max(108, iw * 0.135));
+        const fc = document.createElement('canvas');
+        fc.width = iw + padX * 2;
+        fc.height = ih + padTop + padBottom;
+        const ctx = fc.getContext('2d');
+        ctx.fillStyle = '#f8f7f3';
+        ctx.fillRect(0, 0, fc.width, fc.height);
+        ctx.drawImage(srcCanvas, padX, padTop);
+
+        const titleY = ih + padTop + Math.round(padBottom * 0.36);
+        const metaY = ih + padTop + Math.round(padBottom * 0.68);
+        const titlePx = Math.max(18, Math.round(iw * 0.023));
+        const metaPx = Math.max(14, Math.round(iw * 0.016));
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = '#18181b';
+        ctx.font = `600 ${titlePx}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(`AUTEURCAM · ${themeName}`, padX, titleY);
+
+        ctx.fillStyle = '#52525b';
+        ctx.font = `500 ${metaPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillText(`${lutName}  |  ${exif.focalEq}  ${exif.shutter}  ${exif.aperture}  ISO ${exif.iso}  ${exif.kelvin}`, padX, metaY);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#d97706';
+        ctx.font = `600 ${metaPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillText(`${exif.format || 'FULL'} · ${exif.compScore} PTS`, fc.width - padX, titleY);
+        return fc;
+      }
+
+      function renderProcessedCapture(srcElement, cropZoom = 1, customWidth = null, customHeight = null) {
+        const sw = srcElement.videoWidth || srcElement.naturalWidth || srcElement.width || 1280;
+        const sh = srcElement.videoHeight || srcElement.naturalHeight || srcElement.height || 720;
+
+        // Crop zoom + active photographic aspect ratio format
+        let cw = sw / cropZoom;
+        let ch = sh / cropZoom;
+        const fmt = FORMATS[state.formatId] || FORMATS.FULL;
+        if (!customWidth && fmt.ratio && state.mode !== 'pano') {
+          const curR = cw / ch;
+          if (fmt.ratio > curR) ch = cw / fmt.ratio;
+          else cw = ch * fmt.ratio;
+        }
+        const sx = (sw - cw) / 2;
+        const sy = (sh - ch) / 2;
+
+        const tw = customWidth || Math.min(1600, Math.round(cw));
+        const th = customHeight || Math.round(tw * (ch / cw));
+
+        const c = document.createElement('canvas');
+        c.width = tw; c.height = th;
+        const ctx = c.getContext('2d');
+
+        ctx.save();
+        if (state.source === 'camera' && state.facing === 'user') {
+          ctx.translate(tw, 0); ctx.scale(-1, 1);
+        }
+        ctx.drawImage(srcElement, sx, sy, cw, ch, 0, 0, tw, th);
+        ctx.restore();
+
+        // Pixel-accurate color grading (Kelvin, Tint, EV, Contrast, 256-entry Film LUT, Saturation, Grain)
+        const p = state.params;
+        const stock = FILM_STOCKS[state.lutId] || FILM_STOCKS.none;
+        const lut256 = getLUT256(state.lutId);
+        const imgData = ctx.getImageData(0, 0, tw, th);
+        const d = imgData.data;
+        const { r: kr, g: kg, b: kb } = getWBGains(p.kelvin, p.tint);
+        const evMul = Math.pow(2, p.ev * 0.45);
+        const conMul = clamp(1 + p.contrast / 100, 0.65, 1.85);
+        const satMul = stock.bw ? 0 : clamp((p.sat / 100) * stock.satMul, 0, 1.9);
+        const grainAmt = p.grain * 28;
+
+        for (let i = 0; i < d.length; i += 4) {
+          let r = d[i] * kr * evMul;
+          let g = d[i + 1] * kg * evMul;
+          let b = d[i + 2] * kb * evMul;
+
+          // Characteristic Film Stock RGB LUT lookup
+          r = lut256.r[clamp(Math.round(r), 0, 255)];
+          g = lut256.g[clamp(Math.round(g), 0, 255)];
+          b = lut256.b[clamp(Math.round(b), 0, 255)];
+
+          // Centered contrast adjustment
+          r = (r - 128) * conMul + 128;
+          g = (g - 128) * conMul + 128;
+          b = (b - 128) * conMul + 128;
+
+          // Saturation / B&W silver channel blend
+          const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          r = lum + (r - lum) * satMul;
+          g = lum + (g - lum) * satMul;
+          b = lum + (b - lum) * satMul;
+
+          if (grainAmt > 0.5) {
+            const n = (Math.random() - 0.5) * grainAmt;
+            r += n; g += n; b += n;
+          }
+
+          d[i] = clamp(r, 0, 255);
+          d[i + 1] = clamp(g, 0, 255);
+          d[i + 2] = clamp(b, 0, 255);
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        // Bake subtle analog halation warm glow on high-halation film stocks (C800, K64)
+        if (!customWidth && stock.halation > 0.12) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          const hg = ctx.createRadialGradient(tw * 0.5, th * 0.42, tw * 0.05, tw * 0.5, th * 0.42, tw * 0.55);
+          hg.addColorStop(0, `rgba(255,96,48,${(stock.halation * 0.18).toFixed(3)})`);
+          hg.addColorStop(1, 'rgba(255,96,48,0)');
+          ctx.fillStyle = hg;
+          ctx.fillRect(0, 0, tw, th);
+          ctx.restore();
+        }
+
+        // Bake simulated optical bokeh blur around focus point when f-stop < 4.5
+        const fNum = APERTURE_STOPS[p.apertureIdx];
+        if (!customWidth && fNum < 4.5) {
+          const blurPx = clamp((4.5 - fNum) * 2.1, 0, 7.2) * (tw / 640);
+          const focusX = (state.anchor ? state.anchor.x : state.analysis.cx) * tw;
+          const focusY = (state.anchor ? state.anchor.y : state.analysis.cy) * th;
+          const blurCanvas = document.createElement('canvas');
+          blurCanvas.width = tw; blurCanvas.height = th;
+          const bctx = blurCanvas.getContext('2d');
+          bctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+          bctx.drawImage(c, 0, 0);
+          bctx.filter = 'none';
+          bctx.globalCompositeOperation = 'destination-in';
+          const mask = bctx.createRadialGradient(focusX, focusY, Math.min(tw, th) * 0.24, focusX, focusY, Math.max(tw, th) * 0.56);
+          mask.addColorStop(0, 'rgba(0,0,0,0)');
+          mask.addColorStop(1, 'rgba(0,0,0,1)');
+          bctx.fillStyle = mask;
+          bctx.fillRect(0, 0, tw, th);
+          ctx.drawImage(blurCanvas, 0, 0);
+        }
+
+        // Simulated vignette
+        if (p.vignette > 0.05) {
+          const vg = ctx.createRadialGradient(tw / 2, th / 2, tw * 0.28, tw / 2, th / 2, tw * 0.72);
+          vg.addColorStop(0, 'rgba(0,0,0,0)');
+          vg.addColorStop(1, `rgba(0,0,0,${(p.vignette * 0.62).toFixed(2)})`);
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, tw, th);
+        }
+
+        // Optional gallery museum EXIF border when exporting photos
+        if (!customWidth && state.frameExport && state.mode !== 'pano') {
+          const exifTmp = {
+            focalEq: `${Math.round(26 * p.zoom)}mm`,
+            shutter: formatShutter(SHUTTER_STOPS[p.shutterIdx]),
+            aperture: `f/${APERTURE_STOPS[p.apertureIdx].toFixed(1)}`,
+            iso: ISO_STOPS[p.isoIdx],
+            kelvin: `${p.kelvin}K`,
+            format: state.formatId,
+            compScore: state.analysis.compScore
+          };
+          return applyMuseumFrame(c, exifTmp, state.activeTheme.name, stock.name);
+        }
+        return c;
+      }
+
+      // ---- GPS Location & Compass Heading ----
+      function formatGPS(gps) {
+        if (!gps || !Number.isFinite(gps.lat) || !Number.isFinite(gps.lng)) return '';
+        const ns = gps.lat >= 0 ? 'N' : 'S';
+        const ew = gps.lng >= 0 ? 'E' : 'W';
+        const parts = [`${Math.abs(gps.lat).toFixed(5)}°${ns} ${Math.abs(gps.lng).toFixed(5)}°${ew}`];
+        if (Number.isFinite(gps.alt)) parts.push(`고도 ${Math.round(gps.alt)}m`);
+        if (Number.isFinite(gps.heading)) parts.push(`방위 ${Math.round(gps.heading)}°`);
+        if (Number.isFinite(gps.accuracy)) parts.push(`±${Math.round(gps.accuracy)}m`);
+        return parts.join(' · ');
+      }
+
+      function updateGPSBadge() {
+        const badge = $('gpsBadge');
+        const btn = $('togGPS');
+        if (!state.gpsEnabled) {
+          badge.textContent = 'GPS';
+          badge.className = 'mono text-zinc-500';
+          btn.textContent = 'GPS 위치·방위각 EXIF 기록 (OFF)';
+          btn.className = 'col-span-2 px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300';
+          return;
+        }
+        if (state.gps && Number.isFinite(state.gps.lat)) {
+          badge.textContent = 'GPS●';
+          badge.className = 'mono text-[#45d49b] font-semibold';
+          const acc = Number.isFinite(state.gps.accuracy) ? ` ±${Math.round(state.gps.accuracy)}m` : '';
+          btn.textContent = `GPS 위치·방위각 EXIF 기록 (ON${acc})`;
+        } else {
+          badge.textContent = 'GPS…';
+          badge.className = 'mono text-[#f4a940]';
+          btn.textContent = 'GPS 위치 수신 대기 중... (ON)';
+        }
+        btn.className = 'col-span-2 px-2.5 py-2 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]';
+      }
+
+      function startGPS() {
+        if (!navigator.geolocation) {
+          showToast('이 기기/브라우저는 위치 정보(GPS)를 지원하지 않습니다.');
+          state.gpsEnabled = false;
+          updateGPSBadge();
+          return;
+        }
+        stopGPS(true);
+        state.gpsEnabled = true;
+        updateGPSBadge();
+        state.gpsWatchId = navigator.geolocation.watchPosition(
+          pos => {
+            const c = pos.coords;
+            const heading = Number.isFinite(state.gyro.heading)
+              ? state.gyro.heading
+              : (Number.isFinite(c.heading) ? c.heading : null);
+            state.gps = {
+              lat: c.latitude,
+              lng: c.longitude,
+              alt: Number.isFinite(c.altitude) ? c.altitude : null,
+              accuracy: Number.isFinite(c.accuracy) ? c.accuracy : null,
+              heading,
+              ts: pos.timestamp || Date.now()
+            };
+            updateGPSBadge();
+          },
+          err => {
+            showToast('위치 권한이 거부되었거나 GPS 신호를 잡을 수 없습니다.');
+            if (err && err.code === 1) {
+              state.gpsEnabled = false;
+              stopGPS(true);
+              updateGPSBadge();
+            }
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+        );
+        showToast('GPS 위치·고도·방위각 EXIF 기록을 시작했습니다', 2000);
+      }
+
+      function stopGPS(silent = false) {
+        if (state.gpsWatchId !== null && navigator.geolocation) {
+          try { navigator.geolocation.clearWatch(state.gpsWatchId); } catch (_) {}
+        }
+        state.gpsWatchId = null;
+        if (!silent) {
+          state.gpsEnabled = false;
+          updateGPSBadge();
+          showToast('GPS 위치 기록을 껐습니다', 1600);
+        }
+      }
+
+      function getCurrentGPSSnapshot() {
+        if (!state.gpsEnabled || !state.gps) return null;
+        const h = Number.isFinite(state.gyro.heading) ? state.gyro.heading : state.gps.heading;
+        return {
+          lat: state.gps.lat,
+          lng: state.gps.lng,
+          alt: state.gps.alt,
+          accuracy: state.gps.accuracy,
+          heading: Number.isFinite(h) ? ((h % 360) + 360) % 360 : null,
+          ts: Date.now()
+        };
+      }
+
+      // ---- Pure-JS Binary JPEG EXIF 2.31 + GPS APP1 Writer (0 external deps) ----
+      function embedExifIntoJPEG(dataUrl, exifMeta, gpsSnap) {
+        try {
+          if (!dataUrl || !dataUrl.startsWith('data:image/jpeg;base64,')) return dataUrl;
+          const b64 = dataUrl.slice('data:image/jpeg;base64,'.length);
+          const bin = atob(b64);
+          const jpeg = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
+          if (jpeg.length < 4 || jpeg[0] !== 0xFF || jpeg[1] !== 0xD8) return dataUrl;
+
+          const toAsciiBytes = s => {
+            const out = [];
+            for (let i = 0; i < s.length; i++) {
+              const code = s.charCodeAt(i);
+              out.push(code >= 0x20 && code <= 0x7E ? code : 0x3F);
+            }
+            out.push(0);
+            return new Uint8Array(out);
+          };
+          const toUserCommentUTF16BE = s => {
+            const prefix = [0x55, 0x4E, 0x49, 0x43, 0x4F, 0x44, 0x45, 0x00]; // "UNICODE\0"
+            const out = new Uint8Array(prefix.length + s.length * 2);
+            out.set(prefix, 0);
+            for (let i = 0; i < s.length; i++) {
+              const code = s.charCodeAt(i);
+              out[prefix.length + i * 2] = (code >> 8) & 0xFF;
+              out[prefix.length + i * 2 + 1] = code & 0xFF;
+            }
+            return out;
+          };
+          const rationalBytes = (num, den, signed = false) => {
+            const b = new ArrayBuffer(8);
+            const dv = new DataView(b);
+            if (signed) { dv.setInt32(0, Math.round(num), false); dv.setInt32(4, Math.round(den), false); }
+            else { dv.setUint32(0, Math.max(0, Math.round(num)), false); dv.setUint32(4, Math.max(1, Math.round(den)), false); }
+            return new Uint8Array(b);
+          };
+          const degToDMSRationals = absDeg => {
+            const d = Math.floor(absDeg);
+            const mFull = (absDeg - d) * 60;
+            const m = Math.floor(mFull);
+            const s = Math.round((mFull - m) * 60 * 10000);
+            const out = new Uint8Array(24);
+            out.set(rationalBytes(d, 1), 0);
+            out.set(rationalBytes(m, 1), 8);
+            out.set(rationalBytes(s, 10000), 16);
+            return out;
+          };
+          const padDate = n => String(n).padStart(2, '0');
+          const dt = exifMeta.dateObj || new Date();
+          const dtStr = `${dt.getFullYear()}:${padDate(dt.getMonth()+1)}:${padDate(dt.getDate())} ${padDate(dt.getHours())}:${padDate(dt.getMinutes())}:${padDate(dt.getSeconds())}`;
+
+          // Entry helpers: { tag, type, count, data: Uint8Array }
+          // TIFF Types: 1=BYTE, 2=ASCII, 3=SHORT, 4=LONG, 5=RATIONAL, 7=UNDEFINED, 10=SRATIONAL
+          const mkByte = (tag, arr) => ({ tag, type: 1, count: arr.length, data: new Uint8Array(arr) });
+          const mkAscii = (tag, str) => { const a = toAsciiBytes(str); return { tag, type: 2, count: a.length, data: a }; };
+          const mkShort = (tag, val) => { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, val, false); return { tag, type: 3, count: 1, data: b }; };
+          const mkLong = (tag, val) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, val >>> 0, false); return { tag, type: 4, count: 1, data: b }; };
+          const mkRat = (tag, num, den) => ({ tag, type: 5, count: 1, data: rationalBytes(num, den, false) });
+          const mkSRat = (tag, num, den) => ({ tag, type: 10, count: 1, data: rationalBytes(num, den, true) });
+          const mkUndef = (tag, bytes) => ({ tag, type: 7, count: bytes.length, data: bytes });
+          const mkMultiRat = (tag, bytes, count) => ({ tag, type: 5, count, data: bytes });
+
+          const measureIFD = entries => {
+            const headSize = 2 + entries.length * 12 + 4;
+            let extra = 0;
+            entries.forEach(e => { if (e.data.length > 4) extra += e.data.length + (e.data.length % 2); });
+            return { headSize, extra, total: headSize + extra };
+          };
+          const writeIFD = (out, offset, entries) => {
+            const sorted = [...entries].sort((a, b) => a.tag - b.tag);
+            const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+            dv.setUint16(offset, sorted.length, false);
+            let dataOff = offset + 2 + sorted.length * 12 + 4;
+            sorted.forEach((e, idx) => {
+              const eo = offset + 2 + idx * 12;
+              dv.setUint16(eo, e.tag, false);
+              dv.setUint16(eo + 2, e.type, false);
+              dv.setUint32(eo + 4, e.count, false);
+              if (e.data.length <= 4) {
+                for (let k = 0; k < e.data.length; k++) out[eo + 8 + k] = e.data[k];
+              } else {
+                dv.setUint32(eo + 8, dataOff, false);
+                out.set(e.data, dataOff);
+                dataOff += e.data.length + (e.data.length % 2);
+              }
+            });
+            dv.setUint32(offset + 2 + sorted.length * 12, 0, false); // NextIFD = 0
+          };
+
+          // Build Exif Sub-IFD
+          const shSec = Number(exifMeta.shutterSec) || (1/250);
+          const shNum = shSec >= 1 ? Math.round(shSec * 10) : 1;
+          const shDen = shSec >= 1 ? 10 : Math.max(1, Math.round(1 / shSec));
+          const fNumVal = Number(exifMeta.fNumber) || 2.8;
+          const isoVal = Math.max(1, Math.round(Number(exifMeta.iso) || 100));
+          const evVal = Number(exifMeta.ev) || 0;
+          const focal35 = Math.max(1, Math.round(Number(exifMeta.focal35) || 26));
+          const contrastCode = exifMeta.contrast > 22 ? 2 : (exifMeta.contrast < 5 ? 1 : 0);
+          const satCode = exifMeta.sat > 115 ? 2 : (exifMeta.sat < 75 ? 1 : 0);
+          const descAscii = `AuteurCam | ${exifMeta.lutCode || 'STD'} | ${exifMeta.format || 'FULL'} | ${exifMeta.kelvin || 5500}K | ${exifMeta.compScore || 0}pts`;
+          const commentFull = exifMeta.comment || descAscii;
+
+          const exifEntries = [
+            mkRat(0x829A, shNum, shDen),                      // ExposureTime
+            mkRat(0x829D, Math.round(fNumVal * 10), 10),      // FNumber
+            mkShort(0x8827, isoVal),                          // ISOSpeedRatings
+            mkUndef(0x9000, new Uint8Array([0x30, 0x32, 0x33, 0x31])), // ExifVersion 0231
+            mkAscii(0x9003, dtStr),                           // DateTimeOriginal
+            mkAscii(0x9004, dtStr),                           // DateTimeDigitized
+            mkSRat(0x9204, Math.round(evVal * 10), 10),       // ExposureBiasValue
+            mkShort(0x9209, exifMeta.flash ? 1 : 0),          // Flash
+            mkRat(0x920A, focal35 * 10, 10),                  // FocalLength
+            mkUndef(0x9286, toUserCommentUTF16BE(commentFull)), // UserComment (UTF-16BE Korean!)
+            mkShort(0xA403, exifMeta.manualWB ? 1 : 0),       // WhiteBalance
+            mkShort(0xA405, focal35),                         // FocalLengthIn35mmFilm
+            mkShort(0xA408, contrastCode),                    // Contrast
+            mkShort(0xA409, satCode)                          // Saturation
+          ];
+
+          // Build GPS Sub-IFD (only when valid coordinates exist)
+          const hasGPS = gpsSnap && Number.isFinite(gpsSnap.lat) && Number.isFinite(gpsSnap.lng);
+          const gpsEntries = [];
+          if (hasGPS) {
+            gpsEntries.push(mkByte(0x0000, [2, 3, 0, 0]));
+            gpsEntries.push(mkAscii(0x0001, gpsSnap.lat >= 0 ? 'N' : 'S'));
+            gpsEntries.push(mkMultiRat(0x0002, degToDMSRationals(Math.abs(gpsSnap.lat)), 3));
+            gpsEntries.push(mkAscii(0x0003, gpsSnap.lng >= 0 ? 'E' : 'W'));
+            gpsEntries.push(mkMultiRat(0x0004, degToDMSRationals(Math.abs(gpsSnap.lng)), 3));
+            if (Number.isFinite(gpsSnap.alt)) {
+              gpsEntries.push(mkByte(0x0005, [gpsSnap.alt < 0 ? 1 : 0]));
+              gpsEntries.push(mkRat(0x0006, Math.round(Math.abs(gpsSnap.alt) * 100), 100));
+            }
+            if (Number.isFinite(gpsSnap.heading)) {
+              gpsEntries.push(mkAscii(0x0010, 'T'));
+              gpsEntries.push(mkRat(0x0011, Math.round((((gpsSnap.heading % 360) + 360) % 360) * 100), 100));
+            }
+          }
+
+          // Compute exact byte offsets
+          const ifd0Entries = [
+            mkAscii(0x010E, descAscii),
+            mkAscii(0x010F, 'AuteurCam'),
+            mkAscii(0x0110, 'AuteurCam Pro Web'),
+            mkShort(0x0112, 1),
+            mkAscii(0x0131, 'AuteurCam v3'),
+            mkAscii(0x0132, dtStr),
+            mkLong(0x8769, 0)
+          ];
+          if (hasGPS) ifd0Entries.push(mkLong(0x8825, 0));
+
+          const ifd0Size = measureIFD(ifd0Entries).total;
+          const exifOff = 8 + ifd0Size;
+          const exifSize = measureIFD(exifEntries).total;
+          const gpsOff = exifOff + exifSize;
+          const gpsSize = hasGPS ? measureIFD(gpsEntries).total : 0;
+
+          // Patch Sub-IFD pointer values
+          ifd0Entries.forEach(e => {
+            if (e.tag === 0x8769) new DataView(e.data.buffer).setUint32(0, exifOff, false);
+            if (e.tag === 0x8825) new DataView(e.data.buffer).setUint32(0, gpsOff, false);
+          });
+
+          const tiffLen = 8 + ifd0Size + exifSize + gpsSize;
+          const tiff = new Uint8Array(tiffLen);
+          // TIFF Header: big-endian MM, magic 0x002A, IFD0 at 8
+          tiff.set([0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08], 0);
+          writeIFD(tiff, 8, ifd0Entries);
+          writeIFD(tiff, exifOff, exifEntries);
+          if (hasGPS) writeIFD(tiff, gpsOff, gpsEntries);
+
+          // Build APP1 marker segment: FF E1 [lenHi lenLo] "Exif\0\0" [tiff]
+          const segPayloadLen = 2 + 6 + tiff.length;
+          if (segPayloadLen > 65535) return dataUrl;
+          const app1 = new Uint8Array(2 + segPayloadLen);
+          app1[0] = 0xFF; app1[1] = 0xE1;
+          app1[2] = (segPayloadLen >> 8) & 0xFF;
+          app1[3] = segPayloadLen & 0xFF;
+          app1.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 4);
+          app1.set(tiff, 10);
+
+          // Find insertion offset after SOI (and preserve APP0 JFIF if present)
+          let insertAt = 2;
+          while (insertAt + 4 < jpeg.length && jpeg[insertAt] === 0xFF) {
+            const marker = jpeg[insertAt + 1];
+            const len = (jpeg[insertAt + 2] << 8) | jpeg[insertAt + 3];
+            if (marker === 0xE0) { insertAt += 2 + len; continue; }
+            break;
+          }
+          // Skip existing EXIF APP1 if canvas emitted one
+          let restAt = insertAt;
+          if (restAt + 10 < jpeg.length && jpeg[restAt] === 0xFF && jpeg[restAt + 1] === 0xE1) {
+            const oldLen = (jpeg[restAt + 2] << 8) | jpeg[restAt + 3];
+            restAt += 2 + oldLen;
+          }
+
+          const merged = new Uint8Array(insertAt + app1.length + (jpeg.length - restAt));
+          merged.set(jpeg.subarray(0, insertAt), 0);
+          merged.set(app1, insertAt);
+          merged.set(jpeg.subarray(restAt), insertAt + app1.length);
+
+          // Convert back to base64 data URL in safe chunks
+          let outBin = '';
+          const CHUNK = 0x8000;
+          for (let i = 0; i < merged.length; i += CHUNK) {
+            outBin += String.fromCharCode.apply(null, merged.subarray(i, i + CHUNK));
+          }
+          return 'data:image/jpeg;base64,' + btoa(outBin);
+        } catch (_) {
+          return dataUrl;
+        }
+      }
+
+      function savePhotoRecord(dataUrl, isPano = false, gpsSnap = null) {
+        const p = state.params;
+        const a = state.analysis;
+        const stock = FILM_STOCKS[state.lutId] || FILM_STOCKS.none;
+        const hwZoom = state.source === 'camera' && state.caps.zoom ? 'HW' : 'SIM';
+        const critique = generatePhotographerCritique(isPano);
+        const now = new Date();
+        const themeTitle = isPano ? `${state.activeTheme.name} (파노라마)` : state.activeTheme.name;
+        const noteText = isPano
+          ? `노출/색온도 고정(${p.kelvin}K) · ${stock.name} 룩 · 노출 매칭 및 코사인 페더 블렌딩으로 스티칭했습니다.`
+          : `${state.activeTheme.intent} [${stock.name} · ${a.lightLabel}, ${a.estKelvin}K → ${p.kelvin}K]`;
+
+        // Embed real EXIF 2.31 + GPS APP1 header straight into JPEG binary!
+        const exifMeta = {
+          dateObj: now,
+          shutterSec: SHUTTER_STOPS[p.shutterIdx],
+          fNumber: APERTURE_STOPS[p.apertureIdx],
+          iso: ISO_STOPS[p.isoIdx],
+          ev: p.ev,
+          focal35: Math.round(26 * p.zoom),
+          contrast: p.contrast,
+          sat: p.sat,
+          kelvin: p.kelvin,
+          manualWB: state.mode === 'manual' || state.locks.kelvin,
+          flash: state.torchOn,
+          lutCode: stock.code,
+          format: isPano ? 'PANO' : state.formatId,
+          compScore: isPano ? Math.max(85, a.compScore) : a.compScore,
+          comment: `주제: ${themeTitle} | 필름: ${stock.name} | ${p.kelvin}K | 구도: ${a.compScore}점 | ${noteText}`
+        };
+        const stampedUrl = embedExifIntoJPEG(dataUrl, exifMeta, gpsSnap);
+
+        const record = {
+          id: 'p_' + now.getTime(),
+          url: stampedUrl,
+          createdAt: now.toISOString(),
+          isPano,
+          theme: themeTitle,
+          score: exifMeta.compScore,
+          good: critique.good,
+          tip: critique.tip,
+          note: noteText,
+          gps: gpsSnap || null,
+          exifEmbedded: stampedUrl !== dataUrl,
+          exif: {
+            lut: stock.name,
+            format: isPano ? 'PANO' : state.formatId,
+            focalEq: `${exifMeta.focal35}mm`,
+            zoom: `${p.zoom}x (${hwZoom})`,
+            shutter: formatShutter(SHUTTER_STOPS[p.shutterIdx]),
+            aperture: `f/${APERTURE_STOPS[p.apertureIdx].toFixed(1)} (SIM)`,
+            iso: ISO_STOPS[p.isoIdx],
+            kelvin: `${p.kelvin}K`,
+            tint: p.tint,
+            contrast: p.contrast,
+            ev: Number(p.ev.toFixed(1)),
+            sat: `${p.sat}%`,
+            light: a.lightLabel,
+            compScore: exifMeta.compScore,
+            gps: gpsSnap ? formatGPS(gpsSnap) : null
+          }
+        };
+        state.photos.unshift(record);
+        savePhotoToDB(record);
+        updateGalleryBadge();
+      }
+
+      function capturePhoto(isAuto = false) {
+        const flash = $('flashLayer');
+        flash.classList.remove('shutter-flash');
+        void flash.offsetWidth;
+        flash.classList.add('shutter-flash');
+        playShutterSound();
+        haptic(25);
+
+        const gpsSnap = getCurrentGPSSnapshot();
+        const src = state.source === 'camera' ? videoEl : (state.source === 'import' ? importImg : demoCanvas);
+        const effZoom = getEffectiveCropZoom();
+        const canvas = renderProcessedCapture(src, effZoom);
+        const url = canvas.toDataURL('image/jpeg', 0.92);
+        savePhotoRecord(url, false, gpsSnap);
+        if (!isAuto) {
+          const gpsTag = gpsSnap ? ' · GPS+EXIF 기록됨' : ' · EXIF 기록됨';
+          showToast(`촬영 완료 · ${state.activeTheme.name} (${state.analysis.compScore}점)${gpsTag}`, 2000);
+        }
+      }
+
+      // ---- Guided Multi-Frame Panorama Stitching ----
+      function togglePanoramaCapture() {
+        if (state.pano.active) {
+          finishPanorama();
+          return;
+        }
+        state.pano.active = true;
+        state.pano.frames = [];
+        state.pano.progress = 0;
+        state.pano.startYaw = state.gyro.yaw || 0;
+        state.pano.lastCaptureAt = 0;
+        if (state.source === 'demo') state.demoPan = -0.65;
+
+        panoPreviewCtx.clearRect(0, 0, panoPreviewCanvas.width, panoPreviewCanvas.height);
+        $('panoStatus').textContent = '스캔 중 · 완료 시 셔터를 다시 누르세요';
+        $('shutterInner').className = 'w-[30px] h-[30px] rounded-md bg-[#f25f5c] transition-all duration-150';
+        playShutterSound();
+        haptic(20);
+
+        capturePanoSlice();
+        state.pano.timer = setInterval(() => {
+          if (!state.pano.active) return;
+          if (state.source === 'demo') {
+            state.demoPan = lerp(state.demoPan, 0.72, 0.14);
+            renderDemoScene(performance.now() / 1000);
+          }
+          capturePanoSlice();
+          state.pano.progress = clamp(state.pano.frames.length / 8, 0, 1);
+          $('panoPct').textContent = `${Math.round(state.pano.progress * 100)}%`;
+          $('panoProgressBar').style.width = `${Math.round(state.pano.progress * 100)}%`;
+          if (state.pano.frames.length >= 8) finishPanorama();
+        }, 320);
+      }
+
+      function capturePanoSlice() {
+        const src = state.source === 'camera' ? videoEl : (state.source === 'import' ? importImg : demoCanvas);
+        const full = renderProcessedCapture(src, 1, 320, 420);
+        // Extract center vertical band with generous overlap for smooth feather stitching
+        const bandW = 140;
+        const band = document.createElement('canvas');
+        band.width = bandW; band.height = full.height;
+        const bctx = band.getContext('2d');
+        bctx.drawImage(full, Math.round((full.width - bandW) / 2), 0, bandW, full.height, 0, 0, bandW, full.height);
+
+        // Compute average luminance for exposure matching
+        const sample = bctx.getImageData(0, 0, bandW, full.height).data;
+        let sum = 0;
+        for (let i = 0; i < sample.length; i += 16) sum += 0.299 * sample[i] + 0.587 * sample[i + 1] + 0.114 * sample[i + 2];
+        const luma = sum / (sample.length / 16);
+        if (state.pano.frames.length === 0) state.pano.baseLuma = luma;
+
+        state.pano.frames.push({ canvas: band, luma });
+
+        // Live preview strip thumbnail
+        const idx = state.pano.frames.length - 1;
+        panoPreviewCtx.drawImage(band, idx * 38, 0, 40, panoPreviewCanvas.height);
+      }
+
+      function finishPanorama() {
+        clearInterval(state.pano.timer);
+        state.pano.active = false;
+        $('shutterInner').className = 'w-[58px] h-[58px] rounded-full bg-[#f4f2ec] transition-all duration-150';
+
+        if (state.pano.frames.length < 2) {
+          showToast('파노라마 프레임이 부족합니다. 조금 더 길게 스캔해 주세요.');
+          return;
+        }
+        const frames = state.pano.frames;
+        const bandW = frames[0].canvas.width;
+        const h = frames[0].canvas.height;
+        const overlap = 48;
+        const step = bandW - overlap;
+        const totalW = step * (frames.length - 1) + bandW;
+
+        const out = document.createElement('canvas');
+        out.width = totalW;
+        out.height = h;
+        const octx = out.getContext('2d');
+
+        frames.forEach((f, idx) => {
+          const x0 = idx * step;
+          // Exposure match factor gently toward first frame
+          const gain = clamp(state.pano.baseLuma / Math.max(10, f.luma), 0.85, 1.18);
+          const temp = document.createElement('canvas');
+          temp.width = bandW; temp.height = h;
+          const tctx = temp.getContext('2d');
+          tctx.drawImage(f.canvas, 0, 0);
+
+          if (Math.abs(gain - 1) > 0.02) {
+            const id = tctx.getImageData(0, 0, bandW, h);
+            const dd = id.data;
+            for (let i = 0; i < dd.length; i += 4) {
+              dd[i] = clamp(dd[i] * gain, 0, 255);
+              dd[i + 1] = clamp(dd[i + 1] * gain, 0, 255);
+              dd[i + 2] = clamp(dd[i + 2] * gain, 0, 255);
+            }
+            tctx.putImageData(id, 0, 0);
+          }
+
+          if (idx === 0) {
+            octx.drawImage(temp, 0, 0);
+          } else {
+            // Cosine feather alpha blend across overlap seam
+            const grad = tctx.createLinearGradient(0, 0, overlap, 0);
+            grad.addColorStop(0, 'rgba(0,0,0,0)');
+            grad.addColorStop(1, 'rgba(0,0,0,1)');
+            tctx.globalCompositeOperation = 'destination-in';
+            tctx.fillStyle = grad;
+            tctx.fillRect(0, 0, overlap, h);
+            tctx.fillStyle = '#000';
+            tctx.fillRect(overlap, 0, bandW - overlap, h);
+            octx.drawImage(temp, x0, 0);
+          }
+        });
+
+        const url = out.toDataURL('image/jpeg', 0.92);
+        const gpsSnap = getCurrentGPSSnapshot();
+        savePhotoRecord(url, true, gpsSnap);
+        state.demoPan = 0;
+        playShutterSound();
+        haptic([20, 40, 20]);
+        $('panoStatus').textContent = '파노라마 저장 완료 · 다시 스캔 가능';
+        showToast(`파노라마 스티칭 완료 (${frames.length}프레임 결합)`, 2600);
+      }
+
+      // ============================================================
+      // 10. UI CONTROLS & DIALS
+      // ============================================================
+      function updateParamStripUI() {
+        const p = state.params;
+        $('valShutter').textContent = formatShutter(SHUTTER_STOPS[p.shutterIdx]);
+        $('valAperture').textContent = `f/${APERTURE_STOPS[p.apertureIdx].toFixed(1)}`;
+        $('valISO').textContent = `${ISO_STOPS[p.isoIdx]}`;
+        $('valKelvin').textContent = `${Math.round(p.kelvin)}K`;
+        $('valTint').textContent = p.tint > 0 ? `+${p.tint}M` : p.tint < 0 ? `${p.tint}G` : '0';
+        $('valContrast').textContent = p.contrast > 0 ? `+${p.contrast}` : `${p.contrast}`;
+        $('valEV').textContent = p.ev > 0 ? `+${p.ev.toFixed(1)}` : p.ev.toFixed(1);
+        $('valSat').textContent = `${Math.round(p.sat)}%`;
+
+        document.querySelectorAll('.param-chip').forEach(btn => {
+          const k = btn.dataset.param;
+          const locked = state.mode === 'manual' || state.locks[k];
+          btn.querySelector('.lock-dot').className = `lock-dot w-1.5 h-1.5 rounded-full ${locked ? 'bg-[#f4a940]' : 'bg-[#45d49b]'}`;
+          btn.style.borderColor = state.activeDial === k ? 'rgba(244,169,64,0.85)' : '';
+        });
+      }
+
+      function getParamRaw(key) {
+        const p = state.params;
+        if (key === 'shutter') return p.shutterIdx;
+        if (key === 'aperture') return p.apertureIdx;
+        if (key === 'iso') return p.isoIdx;
+        return p[key];
+      }
+
+      function setParamRaw(key, val) {
+        const p = state.params;
+        if (key === 'shutter') p.shutterIdx = Number(val);
+        else if (key === 'aperture') p.apertureIdx = Number(val);
+        else if (key === 'iso') p.isoIdx = Number(val);
+        else p[key] = Number(val);
+        state.locks[key] = true;
+      }
+
+      function openDial(key) {
+        state.activeDial = key;
+        const m = PARAM_META[key];
+        $('dialTitle').textContent = m.title;
+        $('dialMin').textContent = m.fmt(m.min);
+        $('dialMax').textContent = m.fmt(m.max);
+        const s = $('dialSlider');
+        s.min = m.min; s.max = m.max; s.step = m.step;
+        s.value = getParamRaw(key);
+        $('dialVal').textContent = m.fmt(Number(s.value));
+        const hasHW = (key === 'ev' && state.caps.exposureCompensation) ||
+                      (key === 'kelvin' && state.caps.colorTemperature) ||
+                      (key === 'iso' && state.caps.iso);
+        $('dialTag').textContent = hasHW ? 'HW' : 'SIM';
+        $('dialDrawer').classList.remove('hidden');
+        updateParamStripUI();
+      }
+
+      function setZoom(z, quiet = false) {
+        state.params.zoom = z;
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+          const active = Number(btn.dataset.zoom) === z;
+          btn.className = active
+            ? 'zoom-btn mono px-2 py-1 rounded-full text-xs bg-[#f4a940] text-black font-semibold'
+            : 'zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300';
+        });
+        applyLiveVisualGrade();
+        syncHardwareConstraints();
+        if (!quiet && z >= 3 && (!state.caps.zoom || state.caps.zoom.max < z)) {
+          showToast(`${z}x 디지털 크롭 영역입니다 (화질 저하 주의)`, 1800);
+        }
+      }
+
+      function setMode(m) {
+        state.mode = m;
+        updateModeButtons();
+        $('panoRail').classList.toggle('hidden', m !== 'pano');
+        if (m !== 'pano' && state.pano.active) finishPanorama();
+        if (m === 'auto') Object.keys(state.locks).forEach(k => state.locks[k] = false);
+        updateParamStripUI();
+      }
+
+      function updateModeButtons() {
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const active = btn.dataset.mode === state.mode;
+          btn.className = active
+            ? 'mode-btn px-2.5 py-1 rounded-full text-xs bg-white/15 text-[#f4a940] font-semibold'
+            : 'mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300';
+        });
+      }
+
+      function updateGalleryBadge() {
+        const cnt = state.photos.length;
+        const badge = $('galleryCount');
+        if (cnt > 0) {
+          badge.textContent = String(cnt);
+          badge.classList.remove('hidden');
+          $('lastThumb').src = state.photos[0].url;
+          $('lastThumb').classList.remove('hidden');
+          $('emptyThumbIcon').classList.add('hidden');
+        } else {
+          badge.classList.add('hidden');
+          $('lastThumb').classList.add('hidden');
+          $('emptyThumbIcon').classList.remove('hidden');
+        }
+      }
+
+      function renderGallery() {
+        const grid = $('galleryGrid');
+        grid.innerHTML = '';
+        $('galleryEmpty').classList.toggle('hidden', state.photos.length > 0);
+        $('gallerySubtitle').textContent = `총 ${state.photos.length}컷 저장됨 (기기 자동 저장)`;
+        state.photos.forEach(ph => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'flex flex-col rounded-xl overflow-hidden border border-white/15 bg-[#101014] text-left active:scale-95 transition';
+          card.innerHTML = `
+            <div class="w-full aspect-[4/3] bg-black flex items-center justify-center overflow-hidden">
+              <img src="${ph.url}" alt="${ph.theme}" class="max-w-full max-h-full object-contain" />
+            </div>
+            <div class="p-2 border-t border-white/10">
+              <div class="text-xs text-[#f7e7c8] font-medium truncate">${ph.theme}</div>
+              <div class="mono text-xs text-zinc-400 truncate mt-0.5">${ph.exif.shutter} · ${ph.exif.kelvin} · ${ph.score}점</div>
+            </div>
+          `;
+          card.addEventListener('click', () => openPhotoDetail(ph.id));
+          grid.appendChild(card);
+        });
+      }
+
+      function openPhotoDetail(id) {
+        const ph = state.photos.find(x => x.id === id);
+        if (!ph) return;
+        state.activePhotoId = id;
+        $('detailImg').src = ph.url;
+        $('detailTheme').textContent = ph.theme;
+        $('detailScore').textContent = `구도 ${ph.score}점`;
+        $('detailNote').textContent = ph.note;
+        $('detailGood').textContent = ph.good || '색감과 주제의 호흡이 조화롭게 담겼습니다.';
+        $('detailTip').textContent = ph.tip || '다음 컷에서는 셔터 타이밍과 여백 비율을 다양하게 시도해 보세요.';
+        const e = ph.exif;
+        $('detailExif').innerHTML = `
+          ${e.lut ? `<span>${e.lut}</span>` : ''}${e.format ? `<span>${e.format}</span>` : ''}
+          <span>${e.focalEq}</span><span>${e.shutter}</span><span>${e.aperture}</span>
+          <span>ISO ${e.iso}</span><span>${e.kelvin}</span><span>EV ${e.ev > 0 ? '+'+e.ev : e.ev}</span>
+          <span>대비 ${e.contrast > 0 ? '+'+e.contrast : e.contrast}</span><span>채도 ${e.sat}</span>
+        `;
+        const mapLink = $('detailMapLink');
+        if (ph.gps && Number.isFinite(ph.gps.lat) && Number.isFinite(ph.gps.lng)) {
+          $('detailCoords').textContent = formatGPS(ph.gps);
+          mapLink.href = `https://www.google.com/maps?q=${ph.gps.lat.toFixed(6)},${ph.gps.lng.toFixed(6)}`;
+          mapLink.classList.remove('hidden');
+        } else {
+          $('detailCoords').textContent = 'GPS 미기록 (HUD에서 GPS ON)';
+          mapLink.classList.add('hidden');
+        }
+        $('detailExifTag').textContent = ph.exifEmbedded ? 'EXIF 내장됨' : '메타 저장됨';
+        $('galleryGridWrap').classList.add('hidden');
+        $('galleryDetail').classList.remove('hidden');
+      }
+
+      // ============================================================
+      // 11. EVENT LISTENERS
+      // ============================================================
+      $('btnSourceCam').addEventListener('click', () => {
+        if (state.source === 'camera') switchToDemo();
+        else startCamera(state.facing);
+      });
+
+      $('btnFlip').addEventListener('click', () => {
+        const next = state.facing === 'environment' ? 'user' : 'environment';
+        state.facing = next;
+        if (state.source === 'camera') startCamera(next);
+        else showToast(next === 'user' ? '전면 카메라로 전환 예약됨' : '후면 카메라로 전환 예약됨');
+      });
+
+      $('btnImport').addEventListener('click', () => $('photoInput').click());
+      $('photoInput').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        stopCamera();
+        const reader = new FileReader();
+        reader.onload = ev => {
+          importImg.onload = () => {
+            state.source = 'import';
+            videoEl.classList.add('hidden');
+            demoCanvas.classList.add('hidden');
+            importImg.classList.remove('hidden');
+            $('demoBar').classList.add('hidden');
+            $('liveDot').className = 'w-2 h-2 rounded-full bg-[#5ca8f2]';
+            $('sourceLabel').textContent = '사진 분석 중';
+            $('hwStatus').textContent = 'FILE';
+            state.themeAskedOnce = false;
+            analyzeCurrentFrame();
+            showToast('사진을 불러왔습니다. 작가의 눈으로 분석 중!');
+          };
+          importImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      // Demo scene buttons
+      document.querySelectorAll('.demo-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.demoScene = Number(btn.dataset.demo);
+          document.querySelectorAll('.demo-btn').forEach(b => {
+            const on = b === btn;
+            b.classList.toggle('text-[#f4a940]', on);
+            b.classList.toggle('border-[#f4a940]/50', on);
+            b.classList.toggle('text-zinc-300', !on);
+          });
+          state.themeAskedOnce = false;
+          setTimeout(openThemeSheet, 600);
+        });
+      });
+
+      // Tap-to-focus & subject anchor on viewfinder
+      viewfinder.addEventListener('click', e => {
+        if (e.target.closest('button') || e.target.closest('section') || e.target.closest('#monitorMenu')) return;
+        const rect = viewfinder.getBoundingClientRect();
+        const nx = clamp((e.clientX - rect.left) / rect.width, 0.05, 0.95);
+        const ny = clamp((e.clientY - rect.top) / rect.height, 0.05, 0.95);
+        state.anchor = { x: nx, y: ny, expiresAt: Date.now() + 9000 };
+        const ret = $('focusReticle');
+        ret.style.left = `${(nx * 100).toFixed(1)}%`;
+        ret.style.top = `${(ny * 100).toFixed(1)}%`;
+        ret.classList.remove('hidden', 'focus-reticle');
+        void ret.offsetWidth;
+        ret.classList.add('focus-reticle');
+        applyLiveVisualGrade();
+        haptic(12);
+        setTimeout(() => ret.classList.add('hidden'), 1800);
+      });
+
+      // Monitor menu toggles
+      $('btnMonitor').addEventListener('click', () => $('monitorMenu').classList.toggle('hidden'));
+      $('btnCloseMonitor').addEventListener('click', () => $('monitorMenu').classList.add('hidden'));
+
+      function bindToggle(btnId, key, onChange) {
+        $(btnId).addEventListener('click', () => {
+          state[key] = !state[key];
+          const el = $(btnId);
+          el.className = state[key]
+            ? 'px-2.5 py-2 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]'
+            : 'px-2.5 py-2 rounded-lg border border-white/15 bg-white/5 text-zinc-300';
+          if (onChange) onChange(state[key]);
+        });
+      }
+      bindToggle('togHist', 'showHist', v => $('histBox').classList.toggle('hidden', !v));
+      bindToggle('togLevel', 'showLevel');
+      bindToggle('togZebra', 'showZebra');
+      bindToggle('togPeaking', 'showPeaking');
+      bindToggle('togSound', 'soundOn');
+      $('togGPS').addEventListener('click', () => {
+        if (state.gpsEnabled) stopGPS(false);
+        else startGPS();
+      });
+      bindToggle('togTorch', 'torchOn', v => {
+        if (state.source === 'camera' && state.caps.torch) syncHardwareConstraints();
+        else if (v) showToast('현재 기기/모드에서는 플래시를 제어할 수 없습니다');
+      });
+
+      document.querySelectorAll('#guidePicker button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.guidePref = btn.dataset.guide;
+          document.querySelectorAll('#guidePicker button').forEach(b => {
+            const on = b === btn;
+            b.className = on
+              ? 'px-2 py-1.5 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]'
+              : 'px-2 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300';
+          });
+          renderCompositionGuide();
+        });
+      });
+
+      // iOS 13+ Gyro permission request
+      $('btnGyroPerm').addEventListener('click', async () => {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res === 'granted') {
+              attachGyro();
+              showToast('실시간 자이로 수평계가 활성화되었습니다!');
+            } else showToast('센서 권한이 거부되었습니다.');
+          } catch (_) { showToast('센서 권한을 요청할 수 없습니다.'); }
+        } else {
+          attachGyro();
+          showToast('자이로 센서 리스너 연결됨');
+        }
+      });
+
+      function attachGyro() {
+        window.addEventListener('deviceorientation', ev => {
+          if (ev.gamma !== null) {
+            state.gyro.real = true;
+            state.gyro.roll = lerp(state.gyro.roll, clamp(ev.gamma, -30, 30), 0.25);
+            state.gyro.pitch = lerp(state.gyro.pitch, clamp((ev.beta || 90) - 90, -30, 30), 0.25);
+            if (ev.alpha !== null) state.gyro.yaw = ev.alpha;
+          }
+          if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
+            state.gyro.heading = ev.webkitCompassHeading;
+          } else if (ev.absolute && ev.alpha !== null && Number.isFinite(ev.alpha)) {
+            state.gyro.heading = (360 - ev.alpha) % 360;
+          }
+        }, true);
+      }
+
+      // Theme sheet
+      $('btnThemePill').addEventListener('click', openThemeSheet);
+      $('btnAskQuick').addEventListener('click', openThemeSheet);
+      $('btnCloseTheme').addEventListener('click', () => $('themeSheet').classList.add('hidden'));
+      $('customThemeForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const val = $('customThemeInput').value;
+        const custom = interpretCustomTheme(val);
+        if (!custom) return;
+        applyTheme(custom, val);
+        $('customThemeInput').value = '';
+        $('themeSheet').classList.add('hidden');
+      });
+
+      // Parameter chips & tactile slider dial
+      document.querySelectorAll('.param-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.param;
+          if (state.activeDial === k && !$('dialDrawer').classList.contains('hidden')) {
+            $('dialDrawer').classList.add('hidden');
+            state.activeDial = null;
+            updateParamStripUI();
+          } else {
+            openDial(k);
+          }
+        });
+      });
+
+      $('dialSlider').addEventListener('input', e => {
+        const k = state.activeDial;
+        if (!k) return;
+        const v = Number(e.target.value);
+        setParamRaw(k, v);
+        $('dialVal').textContent = PARAM_META[k].fmt(v);
+        updateParamStripUI();
+        applyLiveVisualGrade();
+        syncHardwareConstraints();
+      });
+
+      $('btnDialResetAI').addEventListener('click', () => {
+        if (!state.activeDial) return;
+        state.locks[state.activeDial] = false;
+        runAuteurEngine();
+        $('dialSlider').value = getParamRaw(state.activeDial);
+        $('dialVal').textContent = PARAM_META[state.activeDial].fmt(Number($('dialSlider').value));
+        showToast(`${PARAM_META[state.activeDial].title} AI 제어 복귀`);
+      });
+
+      $('btnDialClose').addEventListener('click', () => {
+        $('dialDrawer').classList.add('hidden');
+        state.activeDial = null;
+        updateParamStripUI();
+      });
+
+      // Zoom & Mode buttons
+      document.querySelectorAll('.zoom-btn').forEach(btn => {
+        btn.addEventListener('click', () => setZoom(Number(btn.dataset.zoom)));
+      });
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+
+      // Shutter & Auto-Shutter
+      $('btnShutter').addEventListener('click', () => {
+        if (state.mode === 'pano') togglePanoramaCapture();
+        else capturePhoto(false);
+      });
+
+      $('btnAutoShutter').addEventListener('click', () => {
+        state.autoShutter = !state.autoShutter;
+        $('autoShutterSub').textContent = state.autoShutter ? 'ON' : 'OFF';
+        $('autoShutterSub').className = state.autoShutter ? 'text-xs text-[#f4a940] font-semibold' : 'text-xs text-zinc-500';
+        $('btnAutoShutter').classList.toggle('amber-glow', state.autoShutter);
+        showToast(state.autoShutter ? '구도 점수 82+ 안정 시 자동 촬영합니다' : '자동 셔터 해제');
+      });
+
+      // Gallery modal
+      $('btnGallery').addEventListener('click', () => {
+        renderGallery();
+        $('galleryGridWrap').classList.remove('hidden');
+        $('galleryDetail').classList.add('hidden');
+        $('galleryModal').classList.remove('hidden');
+      });
+      $('btnCloseGallery').addEventListener('click', () => $('galleryModal').classList.add('hidden'));
+      $('btnBackGrid').addEventListener('click', () => {
+        $('galleryDetail').classList.add('hidden');
+        $('galleryGridWrap').classList.remove('hidden');
+      });
+
+      $('btnDownloadPhoto').addEventListener('click', () => {
+        const ph = state.photos.find(x => x.id === state.activePhotoId);
+        if (!ph) return;
+        const a = document.createElement('a');
+        a.href = ph.url;
+        a.download = `AuteurCam_${ph.isPano ? 'PANO_' : ''}${Date.now()}.jpg`;
+        a.click();
+        showToast('JPEG 파일 다운로드를 시작했습니다');
+      });
+
+      $('btnDownloadNote').addEventListener('click', () => {
+        const ph = state.photos.find(x => x.id === state.activePhotoId);
+        if (!ph) return;
+        const meta = {
+          theme: ph.theme,
+          score: ph.score,
+          note: ph.note,
+          good: ph.good || null,
+          tip: ph.tip || null,
+          gps: ph.gps || null,
+          exifEmbedded: !!ph.exifEmbedded,
+          exif: ph.exif,
+          createdAt: ph.createdAt
+        };
+        const blob = new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `AuteurCam_Note_${Date.now()}.json`;
+        a.click();
+      });
+
+      $('btnSharePhoto').addEventListener('click', async () => {
+        const ph = state.photos.find(x => x.id === state.activePhotoId);
+        if (!ph) return;
+        if (navigator.share) {
+          try {
+            const res = await fetch(ph.url);
+            const blob = await res.blob();
+            const file = new File([blob], 'auteurcam.jpg', { type: 'image/jpeg' });
+            await navigator.share({ title: `AuteurCam · ${ph.theme}`, text: ph.note, files: [file] });
+            return;
+          } catch (_) {}
+        }
+        showToast('공유 API를 사용할 수 없습니다. "사진 저장"으로 저장해 주세요.');
+      });
+
+      $('btnDeletePhoto').addEventListener('click', () => {
+        const delId = state.activePhotoId;
+        state.photos = state.photos.filter(x => x.id !== delId);
+        deletePhotoFromDB(delId);
+        updateGalleryBadge();
+        renderGallery();
+        $('galleryDetail').classList.add('hidden');
+        $('galleryGridWrap').classList.remove('hidden');
+        showToast('사진을 삭제했습니다');
+      });
+
+      // Film stock LUT strip
+      document.querySelectorAll('.lut-btn').forEach(btn => {
+        btn.addEventListener('click', () => setFilmLUT(btn.dataset.lut));
+      });
+
+      // Optical format aspect ratio picker
+      document.querySelectorAll('#formatPicker button[data-format]').forEach(btn => {
+        btn.addEventListener('click', () => setFormat(btn.dataset.format));
+      });
+
+      // Museum EXIF border export toggle
+      $('togFrameExport').addEventListener('click', () => {
+        state.frameExport = !state.frameExport;
+        $('togFrameExport').className = state.frameExport
+          ? 'px-1 py-1.5 rounded-lg border border-[#f4a940]/60 bg-[#f4a940]/15 text-[#f7e7c8]'
+          : 'px-1 py-1.5 rounded-lg border border-white/15 bg-white/5 text-zinc-300';
+        showToast(state.frameExport ? '촬영 시 갤러리 EXIF 프레임 보더를 입혀 저장합니다' : '보더 없이 원본 프레임으로 저장합니다', 2000);
+      });
+
+      // Live Before / After original camera comparison button
+      $('btnCompare').addEventListener('click', () => {
+        state.compareRaw = !state.compareRaw;
+        $('btnCompare').classList.toggle('border-[#f4a940]', state.compareRaw);
+        $('btnCompare').classList.toggle('text-[#f4a940]', state.compareRaw);
+        applyLiveVisualGrade();
+      });
+
+      // ============================================================
+      // 12. MAIN LOOPS (60fps Preview / 5fps Computer Vision)
+      // ============================================================
+      window.addEventListener('resize', () => {
+        resizeDemoCanvas();
+        updateFormatMask();
+      });
+      resizeDemoCanvas();
+      attachGyro();
+      updateParamStripUI();
+      setFilmLUT(state.lutId, true);
+      applyLiveVisualGrade();
+      loadPhotosFromDB();
+      $('activeThemeName').textContent = state.activeTheme.name;
+
+      // 60fps visual loop for animated demo scene & gentle handheld gyro sim
+      function visualLoop(ts) {
+        const tSec = ts / 1000;
+        if (state.source === 'demo') {
+          renderDemoScene(tSec);
+          if (!state.gyro.real) {
+            state.gyro.roll = Math.sin(tSec * 0.65) * 1.4;
+          }
+        }
+        requestAnimationFrame(visualLoop);
+      }
+      requestAnimationFrame(visualLoop);
+
+      // 5fps decoupled Vision Analysis & Auteur Decision loop (keeps UI buttery)
+      setInterval(() => {
+        if ($('galleryModal').classList.contains('hidden')) {
+          analyzeCurrentFrame();
+        }
+      }, 220);
+
+      // Try gentle auto-camera hint when opened on HTTPS mobile
+      if (location.protocol === 'https:' && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+        $('sourceLabel').textContent = '실제 카메라';
+      }
+    })();
+  </script>
+<script>if ("serviceWorker" in navigator && location.protocol.startsWith("http")) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }</script>
+</body>
+</html>
