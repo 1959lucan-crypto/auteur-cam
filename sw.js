@@ -1,4 +1,4 @@
-const CACHE_NAME = 'auteurcam-v6.1';
+const CACHE_NAME = 'auteurcam-v6.2';
 const ASSETS = [
   './',
   './index.html',
