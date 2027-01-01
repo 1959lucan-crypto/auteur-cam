@@ -218,24 +218,58 @@
       <!-- Dynamic SVG Composition Guide -->
       <svg id="guideSvg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
 
-      <!-- Electronic Dual-Axis Horizon Leveler -->
-      <div id="leveler" class="absolute inset-0 pointer-events-none flex items-center justify-center">
-        <div class="relative w-36 h-10 flex items-center justify-center">
-          <div class="w-10 h-[1px] bg-white/30"></div>
-          <div class="w-3 h-3 rounded-full border border-white/40 mx-1"></div>
-          <div class="w-10 h-[1px] bg-white/30"></div>
-          <div id="levelBar" class="absolute w-24 h-[2px] rounded-full bg-[#f4a940]/85 transition-transform duration-100"></div>
-          <span id="levelDeg" class="mono absolute -bottom-4 text-xs text-white/80 drop-shadow">0.0°</span>
+      <!-- Calm Magnetic Electronic Horizon Leveler (generous ±1.8° snap, 0.5° step) -->
+      <div id="leveler" class="absolute inset-x-0 pointer-events-none flex items-center justify-center" style="top: 39%; transform: translateY(-50%);">
+        <div class="relative w-48 h-12 flex items-center justify-center">
+          <div class="w-12 h-[1.5px] bg-white/35 rounded-full"></div>
+          <div id="levelCradle" class="w-5 h-5 rounded-full border-2 border-white/45 mx-1.5 transition-colors duration-200 flex items-center justify-center">
+            <div id="levelCenterDot" class="w-1.5 h-1.5 rounded-full bg-white/60 transition-colors duration-200"></div>
+          </div>
+          <div class="w-12 h-[1.5px] bg-white/35 rounded-full"></div>
+          <div id="levelBar" class="absolute w-36 h-[3px] rounded-full bg-[#f4a940]/90 transition-all duration-150"></div>
+          <span id="levelDeg" class="mono absolute -bottom-5 px-2 py-0.5 rounded-full bg-black/65 text-xs font-semibold text-white/90 drop-shadow">0° 수평 ✓</span>
         </div>
       </div>
 
-      <!-- AR Subject Centroid & Optimal Target Marker -->
-      <div id="subjectDot" class="absolute w-5 h-5 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
-        <div class="w-full h-full rounded-full border border-white/75 bg-white/10"></div>
+      <!-- Google-Maps-Style AR Navigation Arrow & Subject/Spot Tracking HUD -->
+      <div id="navArrowHud" class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden z-10 flex flex-col items-center" style="top: 63%;">
+        <div id="navRing" class="w-14 h-14 rounded-full border-2 border-[#f4a940]/85 bg-black/40 backdrop-blur-sm flex items-center justify-center shadow-2xl transition-colors duration-200">
+          <svg id="navChevron" width="32" height="32" viewBox="0 0 24 24" class="transition-transform duration-150">
+            <path d="M12 2L4.5 20.3l.7.7L12 18l6.8 3 .7-.7L12 2z" fill="#f4a940" stroke="#09090b" stroke-width="0.9"/>
+          </svg>
+        </div>
+        <span id="navBadge" class="mono mt-1.5 px-2.5 py-0.5 rounded-full bg-black/75 border border-[#f4a940]/60 text-xs font-semibold text-[#f7e7c8] whitespace-nowrap shadow-lg">
+          이동 안내
+        </span>
       </div>
-      <div id="targetMarker" class="absolute w-9 h-9 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
-        <div class="w-full h-full rounded-full border border-dashed border-[#f4a940] flex items-center justify-center">
-          <div class="w-1.5 h-1.5 rounded-full bg-[#f4a940]"></div>
+
+      <!-- Off-Screen Edge Turn-by-Turn Arrows (for Scouted Best Spot outside current view) -->
+      <div id="edgeArrowLeft" class="hidden absolute left-2 top-1/2 -translate-y-1/2 z-20 pointer-events-none glass-strong px-2 py-3 rounded-2xl border-[#f4a940]/70 flex flex-col items-center gap-1 shadow-xl">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#f4a940"><path d="M15.4 7.4L14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+        <span id="edgeLeftDeg" class="mono text-xs text-[#f7e7c8] font-semibold">15°</span>
+      </div>
+      <div id="edgeArrowRight" class="hidden absolute right-2 top-1/2 -translate-y-1/2 z-20 pointer-events-none glass-strong px-2 py-3 rounded-2xl border-[#f4a940]/70 flex flex-col items-center gap-1 shadow-xl">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#f4a940"><path d="M8.6 16.6L10 18l6-6-6-6-1.4 1.4L13.2 12z"/></svg>
+        <span id="edgeRightDeg" class="mono text-xs text-[#f7e7c8] font-semibold">15°</span>
+      </div>
+
+      <!-- Scout Mode Live Banner -->
+      <div id="scoutBanner" class="hidden absolute top-24 left-1/2 -translate-x-1/2 z-20 glass-strong px-3.5 py-2 rounded-2xl border-[#f4a940]/65 flex items-center gap-2.5 shadow-2xl max-w-[92%]">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#f4a940] animate-ping shrink-0"></span>
+        <div class="text-xs min-w-0">
+          <div id="scoutTitle" class="font-semibold text-[#f7e7c8] truncate">주변을 천천히 둘러보는 중...</div>
+          <div id="scoutSub" class="mono text-zinc-300 truncate">최고 점수 스팟: 분석 중</div>
+        </div>
+        <button id="btnStopScout" type="button" class="px-2.5 py-1 rounded-lg bg-[#f4a940] text-black text-xs font-semibold shrink-0">완료</button>
+      </div>
+
+      <!-- AR Subject Centroid & Optimal Target Marker -->
+      <div id="subjectDot" class="absolute w-6 h-6 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
+        <div class="w-full h-full rounded-full border-2 border-white/85 bg-white/15 shadow"></div>
+      </div>
+      <div id="targetMarker" class="absolute w-11 h-11 -translate-x-1/2 -translate-y-1/2 pointer-events-none hidden">
+        <div id="targetRing" class="w-full h-full rounded-full border-2 border-dashed border-[#f4a940] flex items-center justify-center transition-colors duration-200">
+          <div id="targetDot" class="w-2 h-2 rounded-full bg-[#f4a940] transition-colors duration-200"></div>
         </div>
       </div>
 
@@ -350,18 +384,73 @@
         <!-- Toast notification -->
         <div id="toast" class="hidden self-center glass-strong px-3.5 py-2 rounded-full text-xs text-[#f7e7c8] border-[#f4a940]/40 shadow-xl"></div>
 
-        <!-- Single-line concise AI photographer coaching -->
-        <div class="flex items-center justify-between gap-2">
-          <div id="coachBar" class="glass px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs min-w-0 max-w-full pointer-events-auto">
+        <!-- Single-line concise AI photographer coaching + Scout & AI Chat triggers -->
+        <div class="flex items-center justify-between gap-1.5">
+          <div id="coachBar" class="glass px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 text-xs min-w-0 flex-1 pointer-events-auto">
             <span id="coachIcon" class="text-[#f4a940] shrink-0 font-bold">◎</span>
             <span id="coachText" class="truncate text-zinc-100">장면과 빛을 읽는 중입니다...</span>
           </div>
+          <button id="btnScout" type="button"
+            class="glass px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-100 border-white/25 whitespace-nowrap shrink-0 pointer-events-auto active:scale-95">
+            탐색
+          </button>
+          <button id="btnOpenChat" type="button"
+            class="glass px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#f4a940] border-[#f4a940]/55 whitespace-nowrap shrink-0 pointer-events-auto active:scale-95">
+            AI 대화
+          </button>
           <button id="btnAskQuick" type="button"
-            class="glass px-3 py-1.5 rounded-xl text-xs font-medium text-[#f4a940] border-[#f4a940]/45 whitespace-nowrap shrink-0 pointer-events-auto active:scale-95">
-            주제 질문
+            class="hidden sm:inline-flex glass px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-200 border-white/20 whitespace-nowrap shrink-0 pointer-events-auto active:scale-95">
+            주제
           </button>
         </div>
       </div>
+
+      <!-- Two-Way Interactive AI Photographer Chat Sheet -->
+      <section id="chatSheet" class="hidden absolute inset-x-2 bottom-2 z-40 glass-strong rounded-2xl p-3 shadow-2xl border-[#f4a940]/40 flex flex-col gap-2 max-h-[58%]">
+        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-[#45d49b]"></span>
+            <span class="text-xs font-semibold text-[#f7e7c8] whitespace-nowrap">AI 사진작가 대화</span>
+            <span id="chatScenePill" class="mono text-xs text-zinc-400 truncate"></span>
+          </div>
+          <button id="btnCloseChat" type="button" class="text-zinc-400 hover:text-white text-xs px-2 py-0.5 shrink-0">닫기</button>
+        </div>
+
+        <!-- Messages scroll list -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[96px] max-h-[190px] text-xs leading-relaxed"></div>
+
+        <!-- Quick conversational replies -->
+        <div id="chatQuickChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <button data-ask="이 구도 어때?" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">여기 어때?</button>
+          <button data-ask="최적 각도 탐색해줘" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-[#f4a940] border-[#f4a940]/45 whitespace-nowrap shrink-0">최적 각도 찾기</button>
+          <button data-ask="더 어둡고 극적으로" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">더 극적으로</button>
+          <button data-ask="따뜻하게 해줘" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">따뜻하게</button>
+          <button data-ask="흑백으로 찍어볼까" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">흑백으로</button>
+          <button data-ask="배경 흐리게 해줘" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">배경 흐리게</button>
+          <button data-ask="흔들림 없게 찍고 싶어" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">흔들림 없이</button>
+          <button data-ask="RAW 켜줘" type="button" class="glass px-2.5 py-1 rounded-full text-xs text-zinc-200 whitespace-nowrap shrink-0">RAW 켜기</button>
+        </div>
+
+        <!-- Text + Voice Input -->
+        <form id="chatForm" class="flex items-center gap-1.5">
+          <button id="btnVoiceMic" type="button" title="음성으로 말하기"
+            class="glass w-9 h-9 rounded-xl flex items-center justify-center text-zinc-200 shrink-0 active:scale-95"
+            aria-label="음성 입력">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+            </svg>
+          </button>
+          <input id="chatInput" type="text"
+            placeholder="작가에게 물어보세요: 예) 역광 살리고 싶어, 어떻게 찍을까?"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/75 border border-white/15 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#f4a940]" />
+          <button type="submit"
+            class="px-3.5 py-2 rounded-xl bg-[#f4a940] text-black text-xs font-semibold shrink-0 active:scale-95">
+            전송
+          </button>
+        </form>
+      </section>
 
       <!-- Shutter Flash Layer -->
       <div id="flashLayer" class="absolute inset-0 bg-white opacity-0 pointer-events-none z-40"></div>
@@ -477,10 +566,16 @@
           <button data-zoom="5" type="button" class="zoom-btn mono px-2 py-1 rounded-full text-xs text-zinc-300">5x</button>
         </div>
 
-        <div id="modeStrip" class="flex items-center gap-1 bg-white/5 p-0.5 rounded-full border border-white/10">
-          <button data-mode="auto" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs bg-white/15 text-[#f4a940] font-semibold">AI</button>
-          <button data-mode="manual" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">M</button>
-          <button data-mode="pano" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">PANO</button>
+        <div class="flex items-center gap-1.5">
+          <button id="btnRawToggle" type="button" title="무손실 선형 RAW(.dng) 동시 저장 (JPEG+RAW)"
+            class="mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-400 active:scale-95 transition">
+            RAW
+          </button>
+          <div id="modeStrip" class="flex items-center gap-1 bg-white/5 p-0.5 rounded-full border border-white/10">
+            <button data-mode="auto" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs bg-white/15 text-[#f4a940] font-semibold">AI</button>
+            <button data-mode="manual" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">M</button>
+            <button data-mode="pano" type="button" class="mode-btn px-2.5 py-1 rounded-full text-xs text-zinc-300">PANO</button>
+          </div>
         </div>
       </div>
 
@@ -567,9 +662,10 @@
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-2 pb-4">
-          <button id="btnDownloadPhoto" type="button" class="flex-1 py-2.5 rounded-xl bg-[#f4a940] text-black text-xs font-semibold">사진 저장 (JPEG)</button>
-          <button id="btnSharePhoto" type="button" class="glass px-4 py-2.5 rounded-xl text-xs text-zinc-100">공유</button>
+        <div class="flex flex-wrap items-center gap-2 pb-4">
+          <button id="btnDownloadPhoto" type="button" class="flex-1 min-w-[120px] py-2.5 rounded-xl bg-[#f4a940] text-black text-xs font-semibold">사진 저장 (JPEG)</button>
+          <button id="btnDownloadRAW" type="button" class="hidden py-2.5 px-3 rounded-xl border border-[#45d49b]/60 bg-[#45d49b]/15 text-[#45d49b] text-xs font-semibold mono">RAW .DNG</button>
+          <button id="btnSharePhoto" type="button" class="glass px-3.5 py-2.5 rounded-xl text-xs text-zinc-100">공유</button>
           <button id="btnDownloadNote" type="button" class="glass px-3 py-2.5 rounded-xl text-xs text-zinc-200">노트 JSON</button>
           <button id="btnDeletePhoto" type="button" class="glass px-3 py-2.5 rounded-xl text-xs text-[#f25f5c]">삭제</button>
         </div>
@@ -842,6 +938,17 @@
         gpsEnabled: false,
         gpsWatchId: null,
         gps: null,               // { lat, lng, alt, accuracy, heading, ts }
+        rawEnabled: false,       // JPEG + lossless Linear DNG 1.4 dual capture
+        levelSnapped: true,
+        lastLevelHapticAt: 0,
+        scout: {
+          active: false,
+          startedAt: 0,
+          demoDir: 1
+        },
+        bestSpot: null,          // { angle, score, lightLabel, zoom, advice, isDemoPan }
+        chatInitialized: false,
+        rawBlobs: {},            // memory mirror for instant RAW .dng download
 
         // Current applied optical parameters (smoothed via EMA)
         params: {
@@ -1817,14 +1924,100 @@
         guideSvg.innerHTML = svg;
       }
 
+      function getCurrentHeadingAngle() {
+        if (state.source === 'demo') return state.demoPan * 42; // virtual degrees -42..+42
+        if (Number.isFinite(state.gyro.heading)) return state.gyro.heading;
+        if (Number.isFinite(state.gyro.yaw)) return state.gyro.yaw;
+        return 0;
+      }
+
+      function shortestAngleDelta(targetDeg, currentDeg) {
+        let diff = ((targetDeg - currentDeg + 540) % 360) - 180;
+        return diff;
+      }
+
+      function startScout() {
+        state.scout.active = true;
+        state.scout.startedAt = Date.now();
+        state.scout.demoDir = 1;
+        state.bestSpot = null;
+        $('scoutBanner').classList.remove('hidden');
+        $('scoutTitle').textContent = '주변을 천천히 좌우로 둘러보세요...';
+        $('scoutSub').textContent = '최고 스팟 분석 시작';
+        $('btnScout').classList.add('border-[#f4a940]', 'text-[#f4a940]');
+        showToast('최적 촬영 각도 탐색 시작 · 완료 시 화살표로 안내합니다', 2200);
+      }
+
+      function finishScout() {
+        state.scout.active = false;
+        $('scoutBanner').classList.add('hidden');
+        $('btnScout').classList.remove('border-[#f4a940]', 'text-[#f4a940]');
+        if (state.bestSpot) {
+          const spot = state.bestSpot;
+          const delta = shortestAngleDelta(spot.angle, getCurrentHeadingAngle());
+          const dirStr = Math.abs(delta) < 6
+            ? '지금 바로 이 방향이 최고입니다'
+            : `${delta > 0 ? '오른쪽' : '왼쪽'} ${Math.round(Math.abs(delta))}° 방향`;
+          const msg = `최적 스팟(${spot.score}점) 발견! ${dirStr} · ${spot.lightLabel} — ${spot.advice}`;
+          state.coachMsg = msg;
+          state.coachUpdatedAt = Date.now();
+          $('coachText').textContent = msg;
+          $('coachIcon').textContent = '★';
+          showToast(`최고 각도 고정 (${spot.score}점) · 화살표를 따라가세요!`, 2800);
+          if (!$('chatSheet').classList.contains('hidden')) {
+            appendChatMsg('ai', `${msg} 추천 화각 ${spot.zoom}x로 조정해 볼까요?`);
+          }
+        }
+      }
+
       function updateDirectorHUD() {
         const a = state.analysis;
-        const rect = viewfinder.getBoundingClientRect();
         renderCompositionGuide();
 
-        // Markers
+        // 1. Live Scout Scoring & Virtual Demo Sweep
+        if (state.scout.active) {
+          if (state.source === 'demo') {
+            state.demoPan += state.scout.demoDir * 0.055;
+            if (state.demoPan > 0.65) state.scout.demoDir = -1;
+            if (state.demoPan < -0.65) state.scout.demoDir = 1;
+          }
+          const spotScore = Math.round(clamp(
+            a.compScore * 0.55 +
+            clamp(a.std * 0.65, 0, 28) +
+            (a.clipPct < 4 ? 14 : (a.clipPct < 8 ? 7 : 0)) +
+            (a.shadowCrush < 16 ? 8 : 2),
+            35, 98
+          ));
+          const curAngle = getCurrentHeadingAngle();
+          if (!state.bestSpot || spotScore > state.bestSpot.score) {
+            const zoomRec = a.std > 52 ? 2 : (a.edgeHoriz > 0.56 ? 1 : 2);
+            const advice = a.clipPct > 6
+              ? '역광 실루엣으로 EV를 낮춰 보세요'
+              : a.luma < 85
+                ? '네온/암부 대비를 살려 야간 무드로'
+                : '빛의 방향이 선명합니다. 이 각도가 베스트!';
+            state.bestSpot = {
+              angle: curAngle,
+              score: spotScore,
+              lightLabel: a.lightLabel,
+              zoom: zoomRec,
+              advice,
+              isDemo: state.source === 'demo'
+            };
+          }
+          $('scoutSub').textContent = `최고 스팟 ${state.bestSpot.score}점 · ${state.bestSpot.lightLabel}`;
+          if (state.source === 'demo' && Date.now() - state.scout.startedAt > 5600) {
+            finishScout();
+          }
+        }
+
+        // 2. Subject & Target Markers
         const sd = $('subjectDot');
         const tm = $('targetMarker');
+        const tr = $('targetRing');
+        const td = $('targetDot');
+        const dist = Math.hypot(a.targetX - a.cx, a.targetY - a.cy);
+        const targetLocked = dist <= 0.085;
         if (state.mode === 'pano') {
           sd.classList.add('hidden'); tm.classList.add('hidden');
         } else {
@@ -1833,23 +2026,104 @@
           sd.style.top = `${(a.cy * 100).toFixed(1)}%`;
           tm.style.left = `${(a.targetX * 100).toFixed(1)}%`;
           tm.style.top = `${(a.targetY * 100).toFixed(1)}%`;
+          tr.style.borderColor = targetLocked ? '#45d49b' : '#f4a940';
+          td.style.backgroundColor = targetLocked ? '#45d49b' : '#f4a940';
         }
 
-        // Leveler
+        // 3. Calm Magnetic Horizon Leveler (generous ±1.8° enter / ±2.6° exit hysteresis, 0.5° step)
         $('leveler').classList.toggle('hidden', !state.showLevel);
-        const roll = clamp(state.gyro.roll, -15, 15);
-        const isLevel = Math.abs(roll) < 1.2;
-        $('levelBar').style.transform = `rotate(${(-roll).toFixed(1)}deg)`;
-        $('levelBar').style.backgroundColor = isLevel ? 'rgba(69,212,155,0.92)' : 'rgba(244,169,64,0.85)';
-        $('levelDeg').textContent = `${roll.toFixed(1)}°`;
+        const rawRoll = clamp(state.gyro.roll, -18, 18);
+        if (state.levelSnapped) {
+          if (Math.abs(rawRoll) > 2.6) state.levelSnapped = false;
+        } else if (Math.abs(rawRoll) <= 1.8) {
+          state.levelSnapped = true;
+          if (Date.now() - state.lastLevelHapticAt > 1400) {
+            state.lastLevelHapticAt = Date.now();
+            haptic(12);
+          }
+        }
+        const isLevel = state.levelSnapped;
+        const displayRoll = isLevel ? 0 : Math.round(rawRoll * 2) / 2;
+        $('levelBar').style.transform = `rotate(${(-displayRoll).toFixed(1)}deg)`;
+        $('levelBar').style.backgroundColor = isLevel ? '#45d49b' : '#f4a940';
+        $('levelCradle').style.borderColor = isLevel ? '#45d49b' : 'rgba(255,255,255,0.45)';
+        $('levelCenterDot').style.backgroundColor = isLevel ? '#45d49b' : 'rgba(255,255,255,0.6)';
+        $('levelDeg').textContent = isLevel ? '0° 수평 ✓' : `${displayRoll > 0 ? '+' : ''}${displayRoll.toFixed(1)}°`;
         $('levelDeg').style.color = isLevel ? '#45d49b' : '#f4f2ec';
+
+        // 4. Google-Maps-Style AR Navigation Arrow & Edge Turn-by-Turn Indicators
+        const navHud = $('navArrowHud');
+        const navChev = $('navChevron');
+        const navRing = $('navRing');
+        const navBadge = $('navBadge');
+        const edgeL = $('edgeArrowLeft');
+        const edgeR = $('edgeArrowRight');
+        edgeL.classList.add('hidden');
+        edgeR.classList.add('hidden');
+
+        if (state.mode === 'pano' || !$('chatSheet').classList.contains('hidden') || !$('themeSheet').classList.contains('hidden')) {
+          navHud.classList.add('hidden');
+        } else {
+          // If Scout pinned a best direction and we're turned away, show Google-Maps Turn-by-Turn edge arrow!
+          let showEdgeSpot = false;
+          if (state.bestSpot && !state.scout.active) {
+            const yawDiff = shortestAngleDelta(state.bestSpot.angle, getCurrentHeadingAngle());
+            if (Math.abs(yawDiff) > 8) {
+              showEdgeSpot = true;
+              const degTxt = `${Math.round(Math.abs(yawDiff))}°`;
+              if (yawDiff < 0) {
+                edgeL.classList.remove('hidden');
+                $('edgeLeftDeg').textContent = degTxt;
+                navHud.classList.remove('hidden');
+                navChev.style.transform = 'rotate(-90deg)';
+                navChev.querySelector('path').setAttribute('fill', '#f4a940');
+                navRing.style.borderColor = '#f4a940';
+                navBadge.textContent = `◀ 최적 스팟 왼쪽 ${degTxt}`;
+              } else {
+                edgeR.classList.remove('hidden');
+                $('edgeRightDeg').textContent = degTxt;
+                navHud.classList.remove('hidden');
+                navChev.style.transform = 'rotate(90deg)';
+                navChev.querySelector('path').setAttribute('fill', '#f4a940');
+                navRing.style.borderColor = '#f4a940';
+                navBadge.textContent = `최적 스팟 오른쪽 ${degTxt} ▶`;
+              }
+            }
+          }
+
+          if (!showEdgeSpot) {
+            // Guide the photographer in the exact direction to MOVE the camera so subject lands on target!
+            const moveX = a.cx - a.targetX;
+            const moveY = a.cy - a.targetY;
+            const dMag = Math.hypot(moveX, moveY);
+            if (dMag > 0.085) {
+              // SVG arrow default points UP (0,-1). atan2(moveX, -moveY): UP=0°, RIGHT=90°, DOWN=180°, LEFT=-90°
+              const angleDeg = Math.atan2(moveX, -moveY) * (180 / Math.PI);
+              navHud.classList.remove('hidden');
+              navChev.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+              navChev.querySelector('path').setAttribute('fill', '#f4a940');
+              navRing.style.borderColor = '#f4a940';
+              const stepHint = Math.abs(moveX) > Math.abs(moveY)
+                ? (moveX < 0 ? '◀ 카메라 왼쪽 이동' : '카메라 오른쪽 이동 ▶')
+                : (moveY < 0 ? '▲ 카메라 살짝 위로' : '▼ 카메라 살짝 아래로');
+              navBadge.textContent = stepHint;
+            } else {
+              // Arrived at optimal framing!
+              navHud.classList.remove('hidden');
+              navChev.style.transform = 'rotate(0deg)';
+              navChev.querySelector('path').setAttribute('fill', '#45d49b');
+              navRing.style.borderColor = '#45d49b';
+              navBadge.textContent = state.bestSpot ? '★ 최고 스팟 정렬! 촬영' : '✓ 구도 정렬 완료!';
+            }
+          }
+        }
 
         // Badges
         $('lightBadge').textContent = a.lightLabel;
         $('scoreBadge').textContent = `구도 ${a.compScore}점`;
 
-        // Peak moment glow & optional auto-shutter
-        const isPeak = state.mode !== 'pano' && a.compScore >= 82 && Math.abs(state.gyro.roll) < 2.2 && a.clipPct < 6;
+        // Peak moment glow & optional auto-shutter (calmer threshold aligned with magnetic level!)
+        const isPeak = state.mode !== 'pano' && a.compScore >= 80 && isLevel && a.clipPct < 6;
         $('peakGlow').style.opacity = isPeak ? '1' : '0';
         $('btnShutter').classList.toggle('peak-pulse', isPeak);
         if (isPeak && Date.now() - state.lastPeakHapticAt > 4000) {
@@ -1864,7 +2138,7 @@
 
         // Hysteresis coaching message (hold minimum 1.8s so it never flickers)
         const now = Date.now();
-        if (now - state.coachUpdatedAt > 1800) {
+        if (now - state.coachUpdatedAt > 1800 && !state.scout.active) {
           let msg = '';
           let icon = '◎';
           if (state.mode === 'pano') {
@@ -1873,27 +2147,20 @@
           } else if (a.clipPct > 8.5) {
             msg = '강한 역광 · 하이라이트 보존을 위해 노출을 낮췄습니다';
             icon = '☀';
-          } else if (Math.abs(state.gyro.roll) >= 2.8) {
-            msg = `수평이 ${roll > 0 ? '오른쪽' : '왼쪽'}으로 ${Math.abs(roll).toFixed(1)}° 기울어짐`;
+          } else if (!isLevel) {
+            msg = `수평 ${displayRoll > 0 ? '오른쪽' : '왼쪽'} ${Math.abs(displayRoll).toFixed(1)}° — 초록 0°에 맞춰보세요`;
             icon = '∠';
+          } else if (dist > 0.085) {
+            msg = Math.abs(a.cx - a.targetX) > Math.abs(a.cy - a.targetY)
+              ? (a.cx < a.targetX ? '화살표를 따라 카메라를 왼쪽으로 살짝 옮기세요' : '화살표를 따라 카메라를 오른쪽으로 살짝 옮기세요')
+              : (a.cy < a.targetY ? '화살표를 따라 카메라를 살짝 위로 올려보세요' : '화살표를 따라 카메라를 살짝 내려보세요');
+            icon = '➤';
+          } else if (isPeak) {
+            msg = `완벽한 순간 (${a.compScore}점) · 지금 셔터를 누르세요`;
+            icon = '★';
           } else {
-            const dx = a.cx - a.targetX;
-            const dy = a.cy - a.targetY;
-            if (Math.hypot(dx, dy) > 0.08) {
-              const horiz = Math.abs(dx) > Math.abs(dy);
-              if (horiz) msg = dx > 0 ? '카메라를 조금 오른쪽으로 옮겨 교차점에 배치하세요' : '카메라를 조금 왼쪽으로 옮겨 교차점에 배치하세요';
-              else msg = dy > 0 ? '시선을 조금 낮추어 피사체를 위로 끌어올리세요' : '카메라를 살짝 위로 기울여 여백을 확보하세요';
-              icon = horiz ? (dx > 0 ? '→' : '←') : (dy > 0 ? '↓' : '↑');
-            } else if (a.motion > 0.35) {
-              msg = '움직임 감지 · 고속 셔터로 피사체를 동결 중입니다';
-              icon = '⚡';
-            } else if (isPeak) {
-              msg = `결정적 순간 (${a.compScore}점) · 지금 셔터를 누르세요`;
-              icon = '★';
-            } else {
-              msg = `${state.activeTheme.name} · ${state.params.kelvin}K · 균형 양호`;
-              icon = '✓';
-            }
+            msg = `${state.activeTheme.name} · ${state.params.kelvin}K · ${state.rawEnabled ? 'RAW+JPG' : '안정'}`;
+            icon = '✓';
           }
           if (msg !== state.coachMsg) {
             state.coachMsg = msg;
@@ -1924,6 +2191,7 @@
       }
 
       function openThemeSheet() {
+        $('chatSheet').classList.add('hidden');
         const a = state.analysis;
         $('sheetSceneMeta').textContent = `${a.lightLabel} · ${a.estKelvin}K`;
         const q = a.clipPct > 6
@@ -2095,23 +2363,438 @@
       }
 
       // ============================================================
-      // 9. CAPTURE, FILM LUT, CRITIQUE, INDEXED-DB & PANORAMA
+      // 8B. TWO-WAY AI PHOTOGRAPHER CHAT & VOICE DIALOG
+      // ============================================================
+      function appendChatMsg(role, text) {
+        const list = $('chatMessages');
+        const bubble = document.createElement('div');
+        bubble.className = role === 'user'
+          ? 'ml-auto max-w-[84%] rounded-2xl rounded-br-sm bg-[#f4a940] text-black px-3 py-1.5 font-medium'
+          : 'mr-auto max-w-[90%] rounded-2xl rounded-bl-sm bg-white/10 border border-white/12 text-zinc-100 px-3 py-1.5';
+        bubble.textContent = text;
+        list.appendChild(bubble);
+        list.scrollTop = list.scrollHeight;
+      }
+
+      function openChatSheet() {
+        $('themeSheet').classList.add('hidden');
+        $('chatSheet').classList.remove('hidden');
+        const a = state.analysis;
+        $('chatScenePill').textContent = `${a.lightLabel} · ${a.compScore}점`;
+        if (!state.chatInitialized) {
+          state.chatInitialized = true;
+          const opening = `지금 장면을 보니 ${a.lightLabel}(주변 약 ${a.estKelvin}K), 구도 ${a.compScore}점입니다. ` +
+            (a.clipPct > 6
+              ? '역광이 강해서 EV를 살짝 낮추면 훨씬 영화적인 컷이 됩니다. '
+              : a.luma < 85
+                ? '저조도 분위기가 멋집니다. C800 시네 룩으로 담아볼까요? '
+                : '빛이 괜찮네요! ') +
+            '원하시는 느낌을 편하게 말하거나 "최적 각도 찾기"를 눌러 주세요.';
+          appendChatMsg('ai', opening);
+        }
+        updateDirectorHUD();
+      }
+
+      function respondAsPhotographer(rawText) {
+        const q = rawText.trim();
+        if (!q) return;
+        appendChatMsg('user', q);
+        const low = q.toLowerCase();
+        const a = state.analysis;
+        const p = state.params;
+        const actions = [];
+
+        if (/탐색|스팟|최적|어디가|각도|돌려|찾아/.test(low)) {
+          $('chatSheet').classList.add('hidden');
+          startScout();
+          appendChatMsg('ai', '좋습니다! 탐색 모드를 켰습니다. 화면을 천천히 좌우로 돌려주시면 가장 빛과 구도가 좋은 방향을 화살표로 찍어 드릴게요.');
+          return;
+        }
+        const hasAdjust = /극적|어둡|무드|느와르|실루엣|역광|밝게|환하게|화사|따뜻|웜톤|노을|석양|감성|빈티지|필름|차갑|쿨톤|새벽|블루|고독|시원|흑백|모노|b&w|bw|컬러|색감|복원|생동|흐리|아웃포커|보케|인물|심도|선명|풍경|전체|깊게|흔들|빠르|역동|동결|스포츠|정지|가깝|줌인|당겨|클로즈|넓게|줌아웃|광각|멀리|파노라마|pano|xpan|엑스팬|영화 비율|시네마 비율|3:2|라이카 비율/.test(low);
+        if (!hasAdjust && /어때|평가|괜찮|지금|어떻게|조언/.test(low)) {
+          const spotTxt = state.bestSpot
+            ? ` 아까 기록한 최고 스팟(${state.bestSpot.score}점)과 비교하며 화살표를 따라가 보세요.`
+            : '';
+          const tip = a.clipPct > 6
+            ? `지금 하이라이트가 ${a.clipPct.toFixed(0)}% 살짝 과합니다. EV를 -0.5 정도 낮추고`
+            : Math.hypot(a.cx - a.targetX, a.cy - a.targetY) > 0.10
+              ? '피사체가 중심에서 약간 벗어나 있어요. 내비 화살표를 따라 중앙 교차점에 맞추고'
+              : '빛과 구도 균형이 아주 좋습니다!';
+          appendChatMsg('ai', `현재 구도 ${a.compScore}점, ${a.lightLabel}(${a.estKelvin}K)입니다. ${tip} ${state.activeTheme.name} · ${FILM_STOCKS[state.lutId].name} 조합으로 촬영해 보세요.${spotTxt}`);
+          return;
+        }
+        if (/raw|로우|무손실|dng/.test(low)) {
+          const turnOff = /꺼|끄|해제|off/.test(low);
+          setRawEnabled(!turnOff);
+          appendChatMsg('ai', !turnOff
+            ? '무손실 선형 RAW(.dng) 동시 저장을 켰습니다! 셔터를 누르면 보정된 JPEG와 무보정 비압축 .dng 파일이 함께 저장됩니다. (웹 환경 특성상 센서 Bayer 원본이 아닌 무보정 RGB 선형 DNG입니다.)'
+            : 'RAW 동시 저장을 끄고 일반 JPEG+EXIF 모드로 전환했습니다.');
+          return;
+        }
+        if (/초기화|원래|리셋|ai로/.test(low)) {
+          Object.keys(state.locks).forEach(k => state.locks[k] = false);
+          state.mode = 'auto';
+          updateModeButtons();
+          runAuteurEngine();
+          appendChatMsg('ai', '모든 수동 잠금을 풀고 AI 자율 작가 모드로 되돌렸습니다.');
+          return;
+        }
+        if (/극적|어둡|무드|느와르|실루엣|역광/.test(low)) {
+          p.ev = clamp(p.ev - 0.5, -2.0, 2.0); state.locks.ev = true;
+          p.contrast = clamp(p.contrast + 16, -30, 70); state.locks.contrast = true;
+          p.vignette = clamp(p.vignette + 0.14, 0, 0.85);
+          actions.push(`EV ${p.ev.toFixed(1)}, 대비 +${p.contrast}`);
+        }
+        if (/밝게|환하게|화사/.test(low)) {
+          p.ev = clamp(p.ev + 0.5, -2.0, 2.0); state.locks.ev = true;
+          actions.push(`EV ${p.ev > 0 ? '+' : ''}${p.ev.toFixed(1)}`);
+        }
+        if (/따뜻|웜톤|노을|석양|감성|빈티지|필름/.test(low)) {
+          p.kelvin = clamp(p.kelvin + 750, 2800, 8500); state.locks.kelvin = true;
+          setFilmLUT('k64', true);
+          actions.push(`${p.kelvin}K, K64 코다크롬 룩`);
+        }
+        if (/차갑|쿨톤|새벽|블루|고독|시원/.test(low)) {
+          p.kelvin = clamp(p.kelvin - 750, 2800, 8500); state.locks.kelvin = true;
+          setFilmLUT('c800', true);
+          actions.push(`${p.kelvin}K, C800 시네 룩`);
+        }
+        if (/흑백|모노|b&w|bw/.test(low)) {
+          p.sat = 0; state.locks.sat = true;
+          p.contrast = Math.max(p.contrast, 42); state.locks.contrast = true;
+          setFilmLUT('lmon', true);
+          actions.push('LMON 라이카 흑백, 고대비');
+        }
+        if (/컬러|색감|복원|생동/.test(low)) {
+          p.sat = 108; state.locks.sat = true;
+          setFilmLUT('v50', true);
+          actions.push('V50 벨비아 선명한 컬러');
+        }
+        if (/흐리|아웃포커|보케|인물|심도/.test(low)) {
+          p.apertureIdx = nearestIdx(APERTURE_STOPS, 1.8); state.locks.aperture = true;
+          setZoom(Math.max(p.zoom, 2), true);
+          actions.push('f/1.8 얕은 심도, 망원 2x+');
+        }
+        if (/선명|풍경|전체|깊게/.test(low)) {
+          p.apertureIdx = nearestIdx(APERTURE_STOPS, 8.0); state.locks.aperture = true;
+          actions.push('f/8.0 깊은 선예도');
+        }
+        if (/흔들|빠르|역동|동결|스포츠|정지/.test(low)) {
+          p.shutterIdx = nearestIdx(SHUTTER_STOPS, 1/1000); state.locks.shutter = true;
+          p.isoIdx = Math.max(p.isoIdx, nearestIdx(ISO_STOPS, 400)); state.locks.iso = true;
+          actions.push('셔터 1/1000s 동결, ISO 400+');
+        }
+        if (/가깝|줌인|당겨|클로즈/.test(low)) {
+          const nextZ = p.zoom < 2 ? 2 : (p.zoom < 3 ? 3 : 5);
+          setZoom(nextZ, true);
+          actions.push(`화각 ${nextZ}x 줌 인`);
+        }
+        if (/넓게|줌아웃|광각|멀리/.test(low)) {
+          const nextZ = p.zoom > 1 ? 1 : 0.5;
+          setZoom(nextZ, true);
+          actions.push(`화각 ${nextZ}x 줌 아웃`);
+        }
+        if (/파노라마|pano|가로로 길/.test(low)) {
+          setMode('pano');
+          $('chatSheet').classList.add('hidden');
+          actions.push('파노라마(PANO) 모드 전환');
+        }
+        if (/xpan|엑스팬|영화 비율|시네마 비율/.test(low)) {
+          setFormat('65:24', true);
+          actions.push('XPan 65:24 초광각 포맷');
+        }
+        if (/3:2|라이카 비율/.test(low)) {
+          setFormat('3:2', true);
+          actions.push('3:2 라이카 포맷');
+        }
+
+        if (actions.length > 0) {
+          updateParamStripUI();
+          applyLiveVisualGrade();
+          syncHardwareConstraints();
+          appendChatMsg('ai', `바로 조정했습니다: ${actions.join(' · ')}. 뷰파인더의 화살표와 수평계(0° 초록색)를 확인한 뒤 셔터를 눌러보세요!`);
+        } else {
+          // Treat unrecognized mood prose as custom creative theme
+          const custom = interpretCustomTheme(q);
+          if (custom) {
+            applyTheme(custom, q);
+            appendChatMsg('ai', `${custom.intent} 마음에 들지 않으면 "더 어둡게", "따뜻하게", "흑백으로"처럼 이어서 말씀해 주세요.`);
+          } else {
+            appendChatMsg('ai', '조금 더 구체적으로 말씀해 주세요! 예: "역광 살리고 어둡게", "더 따뜻하게", "최적 각도 탐색해줘", "RAW 켜줘".');
+          }
+        }
+      }
+
+      function startVoiceInput() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('이 브라우저는 음성 인식을 지원하지 않습니다. 텍스트로 입력해 주세요.');
+          return;
+        }
+        try {
+          const rec = new SR();
+          rec.lang = 'ko-KR';
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          $('btnVoiceMic').classList.add('border-[#f25f5c]', 'text-[#f25f5c]');
+          showToast('말씀하세요... (예: "더 따뜻하게 해줘")', 2200);
+          rec.onresult = ev => {
+            const transcript = ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+            if (transcript) {
+              $('chatInput').value = transcript;
+              respondAsPhotographer(transcript);
+              $('chatInput').value = '';
+            }
+          };
+          rec.onerror = () => showToast('음성 인식을 완료하지 못했습니다. 다시 눌러 주세요.');
+          rec.onend = () => $('btnVoiceMic').classList.remove('border-[#f25f5c]', 'text-[#f25f5c]');
+          rec.start();
+        } catch (_) {
+          showToast('마이크 권한을 확인해 주세요.');
+        }
+      }
+
+      // ---- Pure-JS Adobe DNG 1.4 Uncompressed Linear RAW Binary Writer ----
+      // Generates a real spec-compliant TIFF/DNG 1.4 file (Photometric=RGB, Compression=None,
+      // DNGVersion=1.4.0.0, ColorMatrix1=sRGB→XYZ D65, AsShotNeutral, EXIF, GPS)
+      function buildLinearDNGFromSource(srcElement, cropZoom = 1, exifMeta = {}, gpsSnap = null) {
+        const sw = srcElement.videoWidth || srcElement.naturalWidth || srcElement.width || 1280;
+        const sh = srcElement.videoHeight || srcElement.naturalHeight || srcElement.height || 720;
+        let cw = sw / cropZoom;
+        let ch = sh / cropZoom;
+        const fmt = FORMATS[state.formatId] || FORMATS.FULL;
+        if (fmt.ratio && state.mode !== 'pano') {
+          const curR = cw / ch;
+          if (fmt.ratio > curR) ch = cw / fmt.ratio;
+          else cw = ch * fmt.ratio;
+        }
+        const sx = (sw - cw) / 2;
+        const sy = (sh - ch) / 2;
+        // Keep lossless uncompressed DNG responsive & mobile-memory-safe (max 1280px wide ~3MB)
+        const tw = Math.min(1280, Math.round(cw));
+        const th = Math.round(tw * (ch / cw));
+
+        const rc = document.createElement('canvas');
+        rc.width = tw; rc.height = th;
+        const rctx = rc.getContext('2d', { willReadFrequently: true });
+        if (state.source === 'camera' && state.facing === 'user') {
+          rctx.translate(tw, 0); rctx.scale(-1, 1);
+        }
+        // IMPORTANT: draw RAW unprocessed frame (ZERO LUT, ZERO contrast, ZERO bokeh/grain/vignette!)
+        rctx.drawImage(srcElement, sx, sy, cw, ch, 0, 0, tw, th);
+        const rgba = rctx.getImageData(0, 0, tw, th).data;
+        const rgb = new Uint8Array(tw * th * 3);
+        for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+          rgb[j] = rgba[i];
+          rgb[j + 1] = rgba[i + 1];
+          rgb[j + 2] = rgba[i + 2];
+        }
+
+        const toAscii = s => {
+          const out = [];
+          for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            out.push(c >= 0x20 && c <= 0x7E ? c : 0x3F);
+          }
+          out.push(0);
+          return new Uint8Array(out);
+        };
+        const rat = (num, den, signed = false) => {
+          const b = new ArrayBuffer(8);
+          const dv = new DataView(b);
+          if (signed) { dv.setInt32(0, Math.round(num), false); dv.setInt32(4, Math.round(den), false); }
+          else { dv.setUint32(0, Math.max(0, Math.round(num)), false); dv.setUint32(4, Math.max(1, Math.round(den)), false); }
+          return new Uint8Array(b);
+        };
+        const degDMS = absDeg => {
+          const d = Math.floor(absDeg);
+          const mf = (absDeg - d) * 60;
+          const m = Math.floor(mf);
+          const s = Math.round((mf - m) * 60 * 10000);
+          const out = new Uint8Array(24);
+          out.set(rat(d, 1), 0); out.set(rat(m, 1), 8); out.set(rat(s, 10000), 16);
+          return out;
+        };
+
+        const mkByte = (tag, arr) => ({ tag, type: 1, count: arr.length, data: new Uint8Array(arr) });
+        const mkAscii = (tag, str) => { const a = toAscii(str); return { tag, type: 2, count: a.length, data: a }; };
+        const mkShort = (tag, val) => { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, val, false); return { tag, type: 3, count: 1, data: b }; };
+        const mkMultiShort = (tag, arr) => { const b = new Uint8Array(arr.length * 2); const dv = new DataView(b.buffer); arr.forEach((v, i) => dv.setUint16(i * 2, v, false)); return { tag, type: 3, count: arr.length, data: b }; };
+        const mkLong = (tag, val) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, val >>> 0, false); return { tag, type: 4, count: 1, data: b }; };
+        const mkRat = (tag, n, d) => ({ tag, type: 5, count: 1, data: rat(n, d, false) });
+        const mkSRat = (tag, n, d) => ({ tag, type: 10, count: 1, data: rat(n, d, true) });
+        const mkMultiRat = (tag, bytes, count, type = 5) => ({ tag, type, count, data: bytes });
+        const mkUndef = (tag, bytes) => ({ tag, type: 7, count: bytes.length, data: bytes });
+
+        const measure = entries => {
+          const head = 2 + entries.length * 12 + 4;
+          let extra = 0;
+          entries.forEach(e => { if (e.data.length > 4) extra += e.data.length + (e.data.length % 2); });
+          return head + extra;
+        };
+        const writeIFD = (out, off, entries) => {
+          const sorted = [...entries].sort((a, b) => a.tag - b.tag);
+          const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+          dv.setUint16(off, sorted.length, false);
+          let dataOff = off + 2 + sorted.length * 12 + 4;
+          sorted.forEach((e, idx) => {
+            const eo = off + 2 + idx * 12;
+            dv.setUint16(eo, e.tag, false);
+            dv.setUint16(eo + 2, e.type, false);
+            dv.setUint32(eo + 4, e.count, false);
+            if (e.data.length <= 4) {
+              for (let k = 0; k < e.data.length; k++) out[eo + 8 + k] = e.data[k];
+            } else {
+              dv.setUint32(eo + 8, dataOff, false);
+              out.set(e.data, dataOff);
+              dataOff += e.data.length + (e.data.length % 2);
+            }
+          });
+          dv.setUint32(off + 2 + sorted.length * 12, 0, false);
+        };
+
+        const pad2 = n => String(n).padStart(2, '0');
+        const dt = exifMeta.dateObj || new Date();
+        const dtStr = `${dt.getFullYear()}:${pad2(dt.getMonth()+1)}:${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:${pad2(dt.getSeconds())}`;
+
+        // ColorMatrix1 (sRGB/D65 → CIE XYZ inverse approximation, 9 SRATIONALs)
+        const cmVals = [
+          [32406, 10000], [-15372, 10000], [-4986, 10000],
+          [-9689, 10000], [18758, 10000],  [415, 10000],
+          [557, 10000],   [-2040, 10000],  [10570, 10000]
+        ];
+        const cmBytes = new Uint8Array(72);
+        cmVals.forEach(([n, d], i) => cmBytes.set(rat(n, d, true), i * 8));
+
+        const neutralBytes = new Uint8Array(24);
+        neutralBytes.set(rat(1000, 1000), 0);
+        neutralBytes.set(rat(1000, 1000), 8);
+        neutralBytes.set(rat(1000, 1000), 16);
+
+        const shSec = Number(exifMeta.shutterSec) || (1/250);
+        const shNum = shSec >= 1 ? Math.round(shSec * 10) : 1;
+        const shDen = shSec >= 1 ? 10 : Math.max(1, Math.round(1 / shSec));
+        const exifEntries = [
+          mkRat(0x829A, shNum, shDen),
+          mkRat(0x829D, Math.round((Number(exifMeta.fNumber) || 2.8) * 10), 10),
+          mkShort(0x8827, Math.max(1, Math.round(Number(exifMeta.iso) || 100))),
+          mkUndef(0x9000, new Uint8Array([0x30, 0x32, 0x33, 0x31])),
+          mkAscii(0x9003, dtStr),
+          mkAscii(0x9004, dtStr),
+          mkSRat(0x9204, Math.round((Number(exifMeta.ev) || 0) * 10), 10),
+          mkShort(0xA405, Math.max(1, Math.round(Number(exifMeta.focal35) || 26)))
+        ];
+
+        const hasGPS = gpsSnap && Number.isFinite(gpsSnap.lat) && Number.isFinite(gpsSnap.lng);
+        const gpsEntries = [];
+        if (hasGPS) {
+          gpsEntries.push(mkByte(0x0000, [2, 3, 0, 0]));
+          gpsEntries.push(mkAscii(0x0001, gpsSnap.lat >= 0 ? 'N' : 'S'));
+          gpsEntries.push(mkMultiRat(0x0002, degDMS(Math.abs(gpsSnap.lat)), 3));
+          gpsEntries.push(mkAscii(0x0003, gpsSnap.lng >= 0 ? 'E' : 'W'));
+          gpsEntries.push(mkMultiRat(0x0004, degDMS(Math.abs(gpsSnap.lng)), 3));
+          if (Number.isFinite(gpsSnap.alt)) {
+            gpsEntries.push(mkByte(0x0005, [gpsSnap.alt < 0 ? 1 : 0]));
+            gpsEntries.push(mkRat(0x0006, Math.round(Math.abs(gpsSnap.alt) * 100), 100));
+          }
+          if (Number.isFinite(gpsSnap.heading)) {
+            gpsEntries.push(mkAscii(0x0010, 'T'));
+            gpsEntries.push(mkRat(0x0011, Math.round((((gpsSnap.heading % 360) + 360) % 360) * 100), 100));
+          }
+        }
+
+        const ifd0Entries = [
+          mkLong(0x00FE, 0),                             // NewSubfileType: Full-res
+          mkLong(0x0100, tw),                            // ImageWidth
+          mkLong(0x0101, th),                            // ImageLength
+          mkMultiShort(0x0102, [8, 8, 8]),               // BitsPerSample
+          mkShort(0x0103, 1),                            // Compression: None (lossless!)
+          mkShort(0x0106, 2),                            // PhotometricInterpretation: RGB (Linear DNG)
+          mkAscii(0x010F, 'AuteurCam'),                  // Make
+          mkAscii(0x0110, 'AuteurCam Pro Web'),          // Model
+          mkLong(0x0111, 0),                             // StripOffsets (patched)
+          mkShort(0x0112, 1),                            // Orientation
+          mkShort(0x0115, 3),                            // SamplesPerPixel
+          mkLong(0x0116, th),                            // RowsPerStrip
+          mkLong(0x0117, rgb.length),                    // StripByteCounts
+          mkShort(0x011C, 1),                            // PlanarConfiguration: Chunky
+          mkAscii(0x0131, 'AuteurCam v6'),               // Software
+          mkAscii(0x0132, dtStr),                        // DateTime
+          mkLong(0x8769, 0),                             // ExifIFDPointer (patched)
+          mkByte(0xC612, [1, 4, 0, 0]),                  // DNGVersion 1.4.0.0
+          mkByte(0xC613, [1, 1, 0, 0]),                  // DNGBackwardVersion 1.1.0.0
+          mkAscii(0xC614, 'AuteurCam Pro Web'),          // UniqueCameraModel
+          mkMultiRat(0xC621, cmBytes, 9, 10),            // ColorMatrix1 (SRATIONAL)
+          mkMultiRat(0xC628, neutralBytes, 3, 5),        // AsShotNeutral (RATIONAL)
+          mkShort(0xC65A, 21)                            // CalibrationIlluminant1: D65
+        ];
+        if (hasGPS) ifd0Entries.push(mkLong(0x8825, 0));
+
+        const ifd0Size = measure(ifd0Entries);
+        const exifOff = 8 + ifd0Size;
+        const exifSize = measure(exifEntries);
+        const gpsOff = exifOff + exifSize;
+        const gpsSize = hasGPS ? measure(gpsEntries) : 0;
+        const pixelOff = gpsOff + gpsSize;
+
+        ifd0Entries.forEach(e => {
+          if (e.tag === 0x0111) new DataView(e.data.buffer).setUint32(0, pixelOff, false);
+          if (e.tag === 0x8769) new DataView(e.data.buffer).setUint32(0, exifOff, false);
+          if (e.tag === 0x8825) new DataView(e.data.buffer).setUint32(0, gpsOff, false);
+        });
+
+        const totalBytes = pixelOff + rgb.length;
+        const out = new Uint8Array(totalBytes);
+        out.set([0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08], 0); // Big-endian TIFF
+        writeIFD(out, 8, ifd0Entries);
+        writeIFD(out, exifOff, exifEntries);
+        if (hasGPS) writeIFD(out, gpsOff, gpsEntries);
+        out.set(rgb, pixelOff);
+        return { blob: new Blob([out], { type: 'image/x-adobe-dng' }), width: tw, height: th, bytes: out.length };
+      }
+
+      // ============================================================
+      // 9. CAPTURE, FILM LUT, CRITIQUE, INDEXED-DB v2 & PANORAMA
       // ============================================================
       const DB_NAME = 'auteurcam_db';
       const DB_STORE = 'photos';
+      const DB_RAW_STORE = 'raw_files';
       function openPhotoDB() {
         return new Promise((resolve, reject) => {
           if (!window.indexedDB) { reject(new Error('No IDB')); return; }
-          const req = indexedDB.open(DB_NAME, 1);
+          const req = indexedDB.open(DB_NAME, 2);
           req.onupgradeneeded = e => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains(DB_STORE)) {
               db.createObjectStore(DB_STORE, { keyPath: 'id' });
             }
+            if (!db.objectStoreNames.contains(DB_RAW_STORE)) {
+              db.createObjectStore(DB_RAW_STORE, { keyPath: 'id' });
+            }
           };
           req.onsuccess = () => resolve(req.result);
           req.onerror = () => reject(req.error);
         });
+      }
+      async function saveRawToDB(id, blob) {
+        try {
+          state.rawBlobs[id] = blob;
+          const db = await openPhotoDB();
+          const tx = db.transaction(DB_RAW_STORE, 'readwrite');
+          tx.objectStore(DB_RAW_STORE).put({ id, blob });
+        } catch (_) {}
+      }
+      async function getRawFromDB(id) {
+        if (state.rawBlobs[id]) return state.rawBlobs[id];
+        try {
+          const db = await openPhotoDB();
+          return await new Promise(resolve => {
+            const tx = db.transaction(DB_RAW_STORE, 'readonly');
+            const req = tx.objectStore(DB_RAW_STORE).get(id);
+            req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+            req.onerror = () => resolve(null);
+          });
+        } catch (_) { return null; }
       }
       async function savePhotoToDB(rec) {
         try {
@@ -2122,9 +2805,11 @@
       }
       async function deletePhotoFromDB(id) {
         try {
+          delete state.rawBlobs[id];
           const db = await openPhotoDB();
-          const tx = db.transaction(DB_STORE, 'readwrite');
+          const tx = db.transaction([DB_STORE, DB_RAW_STORE], 'readwrite');
           tx.objectStore(DB_STORE).delete(id);
+          tx.objectStore(DB_RAW_STORE).delete(id);
         } catch (_) {}
       }
       async function loadPhotosFromDB() {
@@ -2580,7 +3265,7 @@
             mkAscii(0x010F, 'AuteurCam'),
             mkAscii(0x0110, 'AuteurCam Pro Web'),
             mkShort(0x0112, 1),
-            mkAscii(0x0131, 'AuteurCam v3'),
+            mkAscii(0x0131, 'AuteurCam v6'),
             mkAscii(0x0132, dtStr),
             mkLong(0x8769, 0)
           ];
@@ -2648,7 +3333,7 @@
         }
       }
 
-      function savePhotoRecord(dataUrl, isPano = false, gpsSnap = null) {
+      function savePhotoRecord(dataUrl, isPano = false, gpsSnap = null, rawInfo = null) {
         const p = state.params;
         const a = state.analysis;
         const stock = FILM_STOCKS[state.lutId] || FILM_STOCKS.none;
@@ -2679,9 +3364,13 @@
           comment: `주제: ${themeTitle} | 필름: ${stock.name} | ${p.kelvin}K | 구도: ${a.compScore}점 | ${noteText}`
         };
         const stampedUrl = embedExifIntoJPEG(dataUrl, exifMeta, gpsSnap);
+        const id = 'p_' + now.getTime();
+        if (rawInfo && rawInfo.blob) {
+          saveRawToDB(id, rawInfo.blob);
+        }
 
         const record = {
-          id: 'p_' + now.getTime(),
+          id,
           url: stampedUrl,
           createdAt: now.toISOString(),
           isPano,
@@ -2692,6 +3381,8 @@
           note: noteText,
           gps: gpsSnap || null,
           exifEmbedded: stampedUrl !== dataUrl,
+          hasRaw: !!(rawInfo && rawInfo.blob),
+          rawMB: rawInfo ? Number((rawInfo.bytes / (1024 * 1024)).toFixed(2)) : null,
           exif: {
             lut: stock.name,
             format: isPano ? 'PANO' : state.formatId,
@@ -2707,7 +3398,8 @@
             sat: `${p.sat}%`,
             light: a.lightLabel,
             compScore: exifMeta.compScore,
-            gps: gpsSnap ? formatGPS(gpsSnap) : null
+            gps: gpsSnap ? formatGPS(gpsSnap) : null,
+            raw: rawInfo ? `Linear DNG (${rawInfo.width}×${rawInfo.height})` : null
           }
         };
         state.photos.unshift(record);
@@ -2728,10 +3420,28 @@
         const effZoom = getEffectiveCropZoom();
         const canvas = renderProcessedCapture(src, effZoom);
         const url = canvas.toDataURL('image/jpeg', 0.92);
-        savePhotoRecord(url, false, gpsSnap);
+
+        // Optional dual lossless Linear DNG 1.4 negative capture
+        let rawInfo = null;
+        if (state.rawEnabled) {
+          try {
+            const p = state.params;
+            rawInfo = buildLinearDNGFromSource(src, effZoom, {
+              dateObj: new Date(),
+              shutterSec: SHUTTER_STOPS[p.shutterIdx],
+              fNumber: APERTURE_STOPS[p.apertureIdx],
+              iso: ISO_STOPS[p.isoIdx],
+              ev: p.ev,
+              focal35: Math.round(26 * p.zoom)
+            }, gpsSnap);
+          } catch (_) { rawInfo = null; }
+        }
+
+        savePhotoRecord(url, false, gpsSnap, rawInfo);
         if (!isAuto) {
-          const gpsTag = gpsSnap ? ' · GPS+EXIF 기록됨' : ' · EXIF 기록됨';
-          showToast(`촬영 완료 · ${state.activeTheme.name} (${state.analysis.compScore}점)${gpsTag}`, 2000);
+          const tags = [rawInfo ? 'RAW+JPG' : 'EXIF'];
+          if (gpsSnap) tags.push('GPS');
+          showToast(`촬영 완료 · ${state.activeTheme.name} (${state.analysis.compScore}점) · ${tags.join('+')} 저장`, 2200);
         }
       }
 
@@ -3015,7 +3725,11 @@
           $('detailCoords').textContent = 'GPS 미기록 (HUD에서 GPS ON)';
           mapLink.classList.add('hidden');
         }
-        $('detailExifTag').textContent = ph.exifEmbedded ? 'EXIF 내장됨' : '메타 저장됨';
+        $('detailExifTag').textContent = ph.hasRaw
+          ? `RAW+EXIF${ph.rawMB ? ` (${ph.rawMB}MB)` : ''}`
+          : (ph.exifEmbedded ? 'EXIF 내장됨' : '메타 저장됨');
+        $('btnDownloadRAW').classList.toggle('hidden', !ph.hasRaw);
+        if (ph.hasRaw) $('btnDownloadRAW').textContent = `RAW .DNG${ph.rawMB ? ` (${ph.rawMB}MB)` : ''}`;
         $('galleryGridWrap').classList.add('hidden');
         $('galleryDetail').classList.remove('hidden');
       }
@@ -3155,9 +3869,9 @@
         window.addEventListener('deviceorientation', ev => {
           if (ev.gamma !== null) {
             state.gyro.real = true;
-            state.gyro.roll = lerp(state.gyro.roll, clamp(ev.gamma, -30, 30), 0.25);
-            state.gyro.pitch = lerp(state.gyro.pitch, clamp((ev.beta || 90) - 90, -30, 30), 0.25);
-            if (ev.alpha !== null) state.gyro.yaw = ev.alpha;
+            state.gyro.roll = lerp(state.gyro.roll, clamp(ev.gamma, -30, 30), 0.08);
+            state.gyro.pitch = lerp(state.gyro.pitch, clamp((ev.beta || 90) - 90, -30, 30), 0.08);
+            if (ev.alpha !== null) state.gyro.yaw = lerp(state.gyro.yaw, ev.alpha, 0.14);
           }
           if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
             state.gyro.heading = ev.webkitCompassHeading;
@@ -3266,6 +3980,64 @@
         showToast('JPEG 파일 다운로드를 시작했습니다');
       });
 
+      $('btnDownloadRAW').addEventListener('click', async () => {
+        const ph = state.photos.find(x => x.id === state.activePhotoId);
+        if (!ph || !ph.hasRaw) return;
+        const blob = await getRawFromDB(ph.id);
+        if (!blob) {
+          showToast('RAW(.dng) 원본 데이터를 찾지 못했습니다.');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `AuteurCam_RAW_${ph.id}.dng`;
+        a.click();
+        showToast('무손실 선형 RAW (.dng) 다운로드 시작', 2200);
+      });
+
+      function setRawEnabled(on) {
+        state.rawEnabled = !!on;
+        const btn = $('btnRawToggle');
+        btn.className = state.rawEnabled
+          ? 'mono px-2.5 py-1 rounded-full text-xs border border-[#45d49b]/80 bg-[#45d49b]/20 text-[#45d49b] font-semibold active:scale-95 transition'
+          : 'mono px-2.5 py-1 rounded-full text-xs border border-white/15 bg-white/5 text-zinc-400 active:scale-95 transition';
+      }
+
+      $('btnRawToggle').addEventListener('click', () => {
+        setRawEnabled(!state.rawEnabled);
+        showToast(
+          state.rawEnabled
+            ? 'RAW+JPG ON · 무손실 선형 DNG 동시 저장 (웹 환경 무보정 RGB)'
+            : 'RAW OFF · 일반 JPEG+EXIF 모드',
+          2400
+        );
+      });
+
+      // Scout Mode
+      $('btnScout').addEventListener('click', () => {
+        if (state.scout.active) finishScout();
+        else startScout();
+      });
+      $('btnStopScout').addEventListener('click', finishScout);
+
+      // Two-Way AI Photographer Chat
+      $('btnOpenChat').addEventListener('click', openChatSheet);
+      $('btnCloseChat').addEventListener('click', () => {
+        $('chatSheet').classList.add('hidden');
+        updateDirectorHUD();
+      });
+      $('chatForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const val = $('chatInput').value;
+        if (!val.trim()) return;
+        $('chatInput').value = '';
+        respondAsPhotographer(val);
+      });
+      document.querySelectorAll('#chatQuickChips button').forEach(btn => {
+        btn.addEventListener('click', () => respondAsPhotographer(btn.dataset.ask));
+      });
+      $('btnVoiceMic').addEventListener('click', startVoiceInput);
+
       $('btnDownloadNote').addEventListener('click', () => {
         const ph = state.photos.find(x => x.id === state.activePhotoId);
         if (!ph) return;
@@ -3277,6 +4049,8 @@
           tip: ph.tip || null,
           gps: ph.gps || null,
           exifEmbedded: !!ph.exifEmbedded,
+          hasRaw: !!ph.hasRaw,
+          rawMB: ph.rawMB || null,
           exif: ph.exif,
           createdAt: ph.createdAt
         };
