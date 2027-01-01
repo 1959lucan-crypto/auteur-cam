@@ -1907,11 +1907,11 @@
       // ============================================================
       // 7. ADAPTIVE COMPOSITION GUIDE & DIRECTOR HUD
       // ============================================================
-      function renderCompositionGuide() {
+      function renderCompositionGuide(isLocked = false) {
         const a = state.analysis;
         const g = a.activeGuide;
-        const stroke = 'rgba(255,255,255,0.28)';
-        const accent = 'rgba(244,169,64,0.82)';
+        const stroke = isLocked ? 'rgba(69,212,155,0.42)' : 'rgba(255,255,255,0.28)';
+        const accent = isLocked ? 'rgba(34,197,94,0.95)' : 'rgba(244,169,64,0.82)';
         let svg = '';
 
         if (state.mode === 'pano') {
@@ -1923,7 +1923,7 @@
           svg += `<line x1="0" y1="33.3" x2="100" y2="33.3" stroke="${stroke}" stroke-width="0.32"/>`;
           svg += `<line x1="0" y1="66.7" x2="100" y2="66.7" stroke="${stroke}" stroke-width="0.32"/>`;
           [[33.3,33.3],[66.7,33.3],[33.3,66.7],[66.7,66.7]].forEach(([x,y]) => {
-            svg += `<circle cx="${x}" cy="${y}" r="0.9" fill="${accent}" opacity="0.7"/>`;
+            svg += `<circle cx="${x}" cy="${y}" r="${isLocked ? '1.15' : '0.9'}" fill="${accent}" opacity="${isLocked ? '0.95' : '0.7'}"/>`;
           });
         } else if (g === 'golden') {
           svg += `<line x1="38.2" y1="0" x2="38.2" y2="100" stroke="${stroke}" stroke-width="0.28"/>`;
@@ -1932,7 +1932,7 @@
           svg += `<line x1="0" y1="61.8" x2="100" y2="61.8" stroke="${stroke}" stroke-width="0.28"/>`;
           // Clean Fibonacci curve path toward focus quadrant
           const flipX = a.targetX > 0.5 ? 'translate(100,0) scale(-1,1)' : '';
-          svg += `<path transform="${flipX}" d="M 100 100 A 61.8 61.8 0 0 1 38.2 38.2 A 23.6 23.6 0 0 1 61.8 14.6 A 14.6 14.6 0 0 1 76.4 29.2 A 9 9 0 0 1 67.4 38.2" fill="none" stroke="${accent}" stroke-width="0.45" opacity="0.72"/>`;
+          svg += `<path transform="${flipX}" d="M 100 100 A 61.8 61.8 0 0 1 38.2 38.2 A 23.6 23.6 0 0 1 61.8 14.6 A 14.6 14.6 0 0 1 76.4 29.2 A 9 9 0 0 1 67.4 38.2" fill="none" stroke="${accent}" stroke-width="0.45" opacity="0.85"/>`;
         } else if (g === 'diagonal') {
           svg += `<line x1="0" y1="100" x2="100" y2="0" stroke="${accent}" stroke-width="0.34" stroke-dasharray="2.5 2"/>`;
           svg += `<line x1="0" y1="0" x2="100" y2="100" stroke="${stroke}" stroke-width="0.28" stroke-dasharray="2 2"/>`;
@@ -1950,7 +1950,7 @@
         if (state.mode !== 'pano') {
           const d = Math.hypot(a.targetX - a.cx, a.targetY - a.cy);
           if (d > 0.05) {
-            svg += `<line x1="${(a.cx*100).toFixed(1)}" y1="${(a.cy*100).toFixed(1)}" x2="${(a.targetX*100).toFixed(1)}" y2="${(a.targetY*100).toFixed(1)}" stroke="${accent}" stroke-width="0.42" stroke-dasharray="1.6 1.2" opacity="0.82"/>`;
+            svg += `<line x1="${(a.cx*100).toFixed(1)}" y1="${(a.cy*100).toFixed(1)}" x2="${(a.targetX*100).toFixed(1)}" y2="${(a.targetY*100).toFixed(1)}" stroke="${accent}" stroke-width="${isLocked ? '0.52' : '0.42'}" stroke-dasharray="${isLocked ? 'none' : '1.6 1.2'}" opacity="${isLocked ? '0.95' : '0.82'}"/>`;
           }
         }
         guideSvg.innerHTML = svg;
@@ -2004,7 +2004,6 @@
 
       function updateDirectorHUD() {
         const a = state.analysis;
-        renderCompositionGuide();
 
         // 1. Live Scout Scoring & Virtual Demo Sweep
         if (state.scout.active) {
@@ -2043,13 +2042,31 @@
           }
         }
 
+        // Determine unified lock status (Scout spot aligned OR framing target locked)
+        const dist = Math.hypot(a.targetX - a.cx, a.targetY - a.cy);
+        const targetLocked = dist <= 0.085;
+        let spotYawDiff = 0;
+        let spotOffView = false;
+        let spotAligned = false;
+        if (state.bestSpot && !state.scout.active) {
+          spotYawDiff = shortestAngleDelta(state.bestSpot.angle, getCurrentHeadingAngle());
+          if (Math.abs(spotYawDiff) > 8) spotOffView = true;
+          else spotAligned = true;
+        }
+        const positionLocked = state.mode !== 'pano' && !spotOffView && (spotAligned || targetLocked);
+        if (positionLocked && !state.navWasLocked) {
+          haptic(18);
+        }
+        state.navWasLocked = positionLocked;
+
+        renderCompositionGuide(positionLocked);
+
         // 2. Subject & Target Markers
         const sd = $('subjectDot');
+        const sdRing = sd.firstElementChild;
         const tm = $('targetMarker');
         const tr = $('targetRing');
         const td = $('targetDot');
-        const dist = Math.hypot(a.targetX - a.cx, a.targetY - a.cy);
-        const targetLocked = dist <= 0.085;
         if (state.mode === 'pano') {
           sd.classList.add('hidden'); tm.classList.add('hidden');
         } else {
@@ -2058,8 +2075,15 @@
           sd.style.top = `${(a.cy * 100).toFixed(1)}%`;
           tm.style.left = `${(a.targetX * 100).toFixed(1)}%`;
           tm.style.top = `${(a.targetY * 100).toFixed(1)}%`;
-          tr.style.borderColor = targetLocked ? '#45d49b' : '#f4a940';
-          td.style.backgroundColor = targetLocked ? '#45d49b' : '#f4a940';
+          const greenActive = targetLocked || positionLocked;
+          tr.style.borderColor = greenActive ? '#22c55e' : '#f4a940';
+          tr.style.borderStyle = greenActive ? 'solid' : 'dashed';
+          tr.style.boxShadow = greenActive ? '0 0 16px rgba(34,197,94,0.55)' : 'none';
+          td.style.backgroundColor = greenActive ? '#22c55e' : '#f4a940';
+          if (sdRing) {
+            sdRing.style.borderColor = greenActive ? '#4ade80' : 'rgba(255,255,255,0.85)';
+            sdRing.style.backgroundColor = greenActive ? 'rgba(34,197,94,0.28)' : 'rgba(255,255,255,0.15)';
+          }
         }
 
         // 3. Calm Magnetic Horizon Leveler (generous ±1.8° enter / ±2.6° exit hysteresis, 0.5° step)
@@ -2093,60 +2117,60 @@
         edgeL.classList.add('hidden');
         edgeR.classList.add('hidden');
 
+        const setNavTheme = (isGreen) => {
+          const strokeCol = isGreen ? '#22c55e' : '#f4a940';
+          navChev.querySelector('path').setAttribute('fill', isGreen ? '#4ade80' : '#f4a940');
+          navRing.style.borderColor = strokeCol;
+          navRing.style.backgroundColor = isGreen ? 'rgba(34,197,94,0.24)' : 'rgba(0,0,0,0.40)';
+          navRing.style.boxShadow = isGreen
+            ? '0 0 0 4px rgba(34,197,94,0.18), 0 0 26px rgba(34,197,94,0.52)'
+            : '0 10px 28px rgba(0,0,0,0.45)';
+          navBadge.style.borderColor = isGreen ? 'rgba(74,222,128,0.92)' : 'rgba(244,169,64,0.65)';
+          navBadge.style.backgroundColor = isGreen ? 'rgba(8,38,22,0.92)' : 'rgba(0,0,0,0.75)';
+          navBadge.style.color = isGreen ? '#4ade80' : '#f7e7c8';
+        };
+
         if (state.mode === 'pano' || !$('chatSheet').classList.contains('hidden') || !$('themeSheet').classList.contains('hidden')) {
           navHud.classList.add('hidden');
-        } else {
-          // If Scout pinned a best direction and we're turned away, show Google-Maps Turn-by-Turn edge arrow!
-          let showEdgeSpot = false;
-          if (state.bestSpot && !state.scout.active) {
-            const yawDiff = shortestAngleDelta(state.bestSpot.angle, getCurrentHeadingAngle());
-            if (Math.abs(yawDiff) > 8) {
-              showEdgeSpot = true;
-              const degTxt = `${Math.round(Math.abs(yawDiff))}°`;
-              if (yawDiff < 0) {
-                edgeL.classList.remove('hidden');
-                $('edgeLeftDeg').textContent = degTxt;
-                navHud.classList.remove('hidden');
-                navChev.style.transform = 'rotate(-90deg)';
-                navChev.querySelector('path').setAttribute('fill', '#f4a940');
-                navRing.style.borderColor = '#f4a940';
-                navBadge.textContent = `◀ 최적 스팟 왼쪽 ${degTxt}`;
-              } else {
-                edgeR.classList.remove('hidden');
-                $('edgeRightDeg').textContent = degTxt;
-                navHud.classList.remove('hidden');
-                navChev.style.transform = 'rotate(90deg)';
-                navChev.querySelector('path').setAttribute('fill', '#f4a940');
-                navRing.style.borderColor = '#f4a940';
-                navBadge.textContent = `최적 스팟 오른쪽 ${degTxt} ▶`;
-              }
-            }
+        } else if (spotOffView) {
+          const degTxt = `${Math.round(Math.abs(spotYawDiff))}°`;
+          setNavTheme(false);
+          navHud.classList.remove('hidden');
+          if (spotYawDiff < 0) {
+            edgeL.classList.remove('hidden');
+            $('edgeLeftDeg').textContent = degTxt;
+            navChev.style.transform = 'rotate(-90deg)';
+            navBadge.textContent = `◀ 최적 스팟 왼쪽 ${degTxt}`;
+          } else {
+            edgeR.classList.remove('hidden');
+            $('edgeRightDeg').textContent = degTxt;
+            navChev.style.transform = 'rotate(90deg)';
+            navBadge.textContent = `최적 스팟 오른쪽 ${degTxt} ▶`;
           }
-
-          if (!showEdgeSpot) {
-            // Guide the photographer in the exact direction to MOVE the camera so subject lands on target!
-            const moveX = a.cx - a.targetX;
-            const moveY = a.cy - a.targetY;
-            const dMag = Math.hypot(moveX, moveY);
-            if (dMag > 0.085) {
-              // SVG arrow default points UP (0,-1). atan2(moveX, -moveY): UP=0°, RIGHT=90°, DOWN=180°, LEFT=-90°
-              const angleDeg = Math.atan2(moveX, -moveY) * (180 / Math.PI);
-              navHud.classList.remove('hidden');
-              navChev.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
-              navChev.querySelector('path').setAttribute('fill', '#f4a940');
-              navRing.style.borderColor = '#f4a940';
-              const stepHint = Math.abs(moveX) > Math.abs(moveY)
-                ? (moveX < 0 ? '◀ 카메라 왼쪽 이동' : '카메라 오른쪽 이동 ▶')
-                : (moveY < 0 ? '▲ 카메라 살짝 위로' : '▼ 카메라 살짝 아래로');
-              navBadge.textContent = stepHint;
-            } else {
-              // Arrived at optimal framing!
-              navHud.classList.remove('hidden');
-              navChev.style.transform = 'rotate(0deg)';
-              navChev.querySelector('path').setAttribute('fill', '#45d49b');
-              navRing.style.borderColor = '#45d49b';
-              navBadge.textContent = state.bestSpot ? '★ 최고 스팟 정렬! 촬영' : '✓ 구도 정렬 완료!';
-            }
+        } else {
+          // Guide the photographer in the exact direction to MOVE the camera so subject lands on target!
+          const moveX = a.cx - a.targetX;
+          const moveY = a.cy - a.targetY;
+          const dMag = Math.hypot(moveX, moveY);
+          navHud.classList.remove('hidden');
+          if (positionLocked) {
+            // Vivid green lock state when position (spot or target) is set!
+            const angleDeg = dMag > 0.085 ? Math.atan2(moveX, -moveY) * (180 / Math.PI) : 0;
+            navChev.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+            setNavTheme(true);
+            navBadge.textContent = (spotAligned && targetLocked)
+              ? '★ 최적 위치 정렬! 촬영'
+              : spotAligned
+                ? '✓ 최적 위치 고정! 촬영'
+                : '✓ 구도 정렬 완료!';
+          } else {
+            const angleDeg = Math.atan2(moveX, -moveY) * (180 / Math.PI);
+            navChev.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+            setNavTheme(false);
+            const stepHint = Math.abs(moveX) > Math.abs(moveY)
+              ? (moveX < 0 ? '◀ 카메라 왼쪽 이동' : '카메라 오른쪽 이동 ▶')
+              : (moveY < 0 ? '▲ 카메라 살짝 위로' : '▼ 카메라 살짝 아래로');
+            navBadge.textContent = stepHint;
           }
         }
 
